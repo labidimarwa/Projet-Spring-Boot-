@@ -1,0 +1,230 @@
+<!-- modals.html -->
+
+<!-- Modal Création -->
+<!-- Modal Création - CORRIGÉE -->
+<div th:fragment="createModal" class="modal fade" id="createModal" tabindex="-1" aria-labelledby="createModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form th:action="@{/superAdmin/municipalites/create}" method="post" th:object="${municipaliteDTO}">
+                <!-- Champs cachés pour latitude et longitude -->
+                <input type="hidden" id="createLatitude" name="latitude" th:field="*{latitude}" value="36.8">
+                <input type="hidden" id="createLongitude" name="longitude" th:field="*{longitude}" value="10.18">
+                
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="createModalLabel">
+                        <i class="fas fa-plus-circle me-2"></i>Nouvelle Municipalité
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" onclick="closeModal('create')"></button>
+                </div>
+                
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="createNom" class="form-label fw-bold">Nom de la municipalité <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="createNom" name="nom" th:field="*{nom}" required 
+                                   placeholder="Ex: Municipalité de Tunis">
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="createGouvernorat" class="form-label fw-bold">Gouvernorat <span class="text-danger">*</span></label>
+                            <select class="form-select" id="createGouvernorat" name="gouvernoratId" th:field="*{gouvernoratId}" required>
+                                <option value="">Sélectionner un gouvernorat...</option>
+                                <option th:each="gov : ${gouvernorats}" 
+                                        th:value="${gov.id}" 
+                                        th:text="${gov.nom}">
+                                </option>
+                            </select>
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="createTelephone" class="form-label fw-bold">Téléphone</label>
+                            <input type="tel" class="form-control" id="createTelephone" name="telephone" th:field="*{telephone}"
+                                   placeholder="Ex: 71 300 000">
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="createEmail" class="form-label fw-bold">Email</label>
+                            <input type="email" class="form-control" id="createEmail" name="email" th:field="*{email}"
+                                   placeholder="Ex: contact@municipalite.tn">
+                        </div>
+                        
+                        <div class="col-md-12 mb-3">
+                            <label for="createAdresse" class="form-label fw-bold">Adresse <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="createAdresse" name="adresse" th:field="*{adresse}"
+                                   placeholder="L'adresse sera automatiquement remplie par la recherche" readonly required>
+                        </div>
+                        
+                        <div class="col-md-12 mb-4">
+                            <label class="form-label fw-bold">Recherche et position géographique <span class="text-danger">*</span></label>
+                            
+                            <div class="search-container">
+                                <!-- CHANGÉ: de searchLocation à createSearchLocation -->
+                                <div class="input-group input-group-search">
+                                    <input type="text" class="form-control" id="createSearchLocation" 
+                                           placeholder="Rechercher une municipalité (ex: Ariana, Tunis, Sousse...)" 
+                                           autocomplete="off">
+                                    <button class="btn btn-primary" type="button" id="createSearchBtn">
+                                        <i class="fas fa-search"></i> Rechercher
+                                    </button>
+                                </div>
+                                
+                                <!-- Container pour les résultats de recherche -->
+                                <!-- CHANGÉ: de searchResults à createSearchResults -->
+                                <div id="createSearchResults" class="search-results"></div>
+                            </div>
+                            
+                            <div class="card mt-4">
+                                <div class="card-header bg-light">
+                                    <h6 class="mb-0 fw-bold"><i class="fas fa-map me-2"></i>Carte interactive</h6>
+                                </div>
+                                <div class="card-body p-3">
+                                    <!-- Carte -->
+                                    <div id="createMap" class="w-100" style="height: 300px; border-radius: 0.375rem;"></div>
+                                    <div class="mt-3">
+                                        <small class="text-muted">
+                                            <i class="fas fa-info-circle me-1"></i>
+                                            Cliquez sur la carte ou déplacez le marqueur pour définir l'emplacement précis
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('create')">
+                        <i class="fas fa-times me-2"></i>Annuler
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>Créer la municipalité
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Édition -->
+<!-- Modal Édition - CORRIGÉE -->
+<div th:fragment="editModal" class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <form th:action="@{/superAdmin/municipalites/update}" method="post">
+                <!-- Champs cachés -->
+                <input type="hidden" id="editId" name="id">
+                <input type="hidden" id="editLatitude" name="latitude">
+                <input type="hidden" id="editLongitude" name="longitude">
+
+                <!-- Header IDENTIQUE à la création -->
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="editModalLabel">
+                        <i class="fas fa-edit me-2"></i>Modifier la Municipalité
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" onclick="closeModal('edit')"></button>
+                </div>
+
+                <div class="modal-body">
+                    <div class="row">
+                        <!-- Nom -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Nom <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control" id="editNom" name="nom" required>
+                        </div>
+
+                        <!-- Gouvernorat -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Gouvernorat <span class="text-danger">*</span></label>
+                            <select class="form-select" id="editGouvernorat" name="gouvernoratId" required>
+                                <option value="">Sélectionner un gouvernorat...</option>
+                                <option th:each="gov : ${gouvernorats}"
+                                        th:value="${gov.id}"
+                                        th:text="${gov.nom}">
+                                </option>
+                            </select>
+                        </div>
+
+                        <!-- Téléphone -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Téléphone</label>
+                            <input type="tel" class="form-control" id="editTelephone" name="telephone">
+                        </div>
+
+                        <!-- Email -->
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label fw-bold">Email</label>
+                            <input type="email" class="form-control" id="editEmail" name="email">
+                        </div>
+
+                        <!-- Adresse (readonly MAIS modifiable via recherche) -->
+                        <div class="col-md-12 mb-3">
+                            <label class="form-label fw-bold">Adresse <span class="text-danger">*</span></label>
+                            <input type="text" class="form-control"
+                                   id="editAdresse"
+                                   name="adresse"
+                                   readonly
+                                   required>
+                        </div>
+
+                        <!-- Recherche + Carte -->
+                        <div class="col-md-12 mb-4">
+                            <label class="form-label fw-bold">
+                                Recherche et position géographique <span class="text-danger">*</span>
+                            </label>
+
+                            <div class="search-container">
+                                <div class="input-group input-group-search">
+                                    <input type="text"
+                                           class="form-control"
+                                           id="editSearchLocation"
+                                           placeholder="Rechercher une municipalité (ex: Ariana, Tunis, Sousse...)"
+                                           autocomplete="off">
+                                    <button class="btn btn-primary"
+                                            type="button"
+                                            id="editSearchBtn">
+                                        <i class="fas fa-search"></i> Rechercher
+                                    </button>
+                                </div>
+
+                                <div id="editSearchResults" class="search-results"></div>
+                            </div>
+
+                            <div class="card mt-4">
+                                <div class="card-header bg-light">
+                                    <h6 class="mb-0 fw-bold">
+                                        <i class="fas fa-map me-2"></i>Carte interactive
+                                    </h6>
+                                </div>
+                                <div class="card-body p-3">
+                                    <div id="editMap"
+                                         class="w-100"
+                                         style="height:300px;border-radius:.375rem;"></div>
+
+                                    <div class="mt-3">
+                                        <small class="text-muted">
+                                            <i class="fas fa-info-circle me-1"></i>
+                                            Cliquez sur la carte ou déplacez le marqueur pour définir l'emplacement précis
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer IDENTIQUE -->
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal('edit')">
+                        <i class="fas fa-times me-2"></i>Annuler
+                    </button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>Mettre à jour
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+
+
