@@ -1,0 +1,913 @@
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head}">
+    <title>Gestion des Municipalités</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+</head>
+<body>
+    <div class="main-container">
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+        <div th:replace="~{fragments/appbar :: appbar}"></div>
+
+        <div class="main-content">
+            <!-- Messages Flash -->
+				 <!-- FLASH MESSAGES (INVISIBLES MAIS DISPONIBLES AU JS) -->
+			<div id="flash-container" style="position: absolute; left: -9999px; top: -9999px; visibility: hidden;">
+				     <span id="flash-success" th:text="${successMessage}"></span>
+				     <span id="flash-error" th:text="${errorMessage}"></span>
+				     <span id="flash-warning" th:text="${warningMessage}"></span>
+				     <span id="flash-info" th:text="${infoMessage}"></span>
+				 </div>
+				 
+
+            <!-- En-tête avec bouton d'ajout -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h2 class="mb-1"><i class="fas fa-city me-2"></i>Gestion des Municipalités</h2>
+                    <p class="text-muted mb-0">Créez et gérez les municipalités de votre ville intelligente</p>
+                </div>
+                <button class="btn btn-primary" id="openCreateModalBtn">
+                    <i class="fas fa-plus-circle me-2"></i>Nouvelle Municipalité
+                </button>
+            </div>
+
+            <!-- Cartes de statistiques -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card stats-card" style="border-left-color: #3498db;">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="text-muted mb-1">Total Municipalités</h6>
+                                    <h3 class="mb-0" th:text="${#lists.size(municipalites)}">0</h3>
+                                </div>
+                                <div class="bg-primary text-white rounded-circle p-3">
+                                    <i class="fas fa-city fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-3">
+                    <div class="card stats-card" style="border-left-color: #2ecc71;">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="text-muted mb-1">Gouvernorats</h6>
+                                    <h3 class="mb-0" th:text="${#lists.size(gouvernorats)}">0</h3>
+                                </div>
+                                <div class="bg-success text-white rounded-circle p-3">
+                                    <i class="fas fa-map fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+   
+
+            <!-- Carte géographique -->
+            <div class="card mb-4">
+                <div class="card-header card-header-custom">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-map-marked-alt me-2"></i>Carte des Municipalités</h5>
+                        <div>
+                            <small class="text-light">Cliquez sur un marqueur pour plus d'informations</small>
+                        </div>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div id="mainMap"></div>
+                    <small class="text-muted">
+                        <i class="fas fa-info-circle me-1"></i>
+                        Visualisez l'emplacement de toutes les municipalités sur la carte. 
+                        <span id="mapLegend" class="ms-2"></span>
+                    </small>
+                </div>
+            </div>
+
+            <!-- Tableau des municipalités -->
+            <div class="card">
+                <div class="card-header card-header-custom">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-list me-2"></i>Liste des Municipalités</h5>
+                        <span class="badge bg-light text-dark" th:text="${#lists.size(municipalites)} + ' enregistrées'"></span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Nom</th>
+                                    <th>Gouvernorat</th>
+                                    <th>Contact</th>
+                                    <th>Localisation</th>
+                                    <th class="text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="mun, stat : ${municipalites}">
+                                    <td>
+                                        <strong th:text="${mun.nom}"></strong>
+                                        <br>
+                                        <small th:text="${mun.email}" class="text-muted"></small>
+                                    </td>
+                                    <td>
+                                        <span class="badge badge-gouvernorat" th:text="${mun.gouvernorat?.nom}"></span>
+                                    </td>
+                                    <td>
+                                        <div th:if="${mun.telephone}">
+                                            <i class="fas fa-phone text-primary me-1"></i>
+                                            <span th:text="${mun.telephone}"></span>
+                                        </div>
+                                        <div th:if="${mun.email}">
+                                            <i class="fas fa-envelope text-primary me-1"></i>
+                                            <small th:text="${mun.email}"></small>
+                                        </div>
+                                    </td>
+                                    <td class="address-cell">
+                                        <div class="address-tooltip">
+                                            <div class="address-truncate" 
+                                                 th:data-full-address="${mun.adresse}"
+                                                 onclick="showFullAddress(this)">
+                                                <i class="fas fa-map-marker-alt text-danger me-1"></i>
+                                                <span th:text="${mun.adresse} ?: 'Non définie'"></span>
+                                            </div>
+                                            <div class="address-full" id="address-tooltip-${stat.index}"></div>
+                                        </div>
+                                    </td>
+                                    <td class="text-center action-buttons">
+                                        <button class="btn btn-sm btn-outline-warning action-btn edit-btn"
+                                                th:data-id="${mun.id}"
+                                                th:data-nom="${mun.nom}"
+                                                th:data-adresse="${mun.adresse}"
+                                                th:data-telephone="${mun.telephone}"
+                                                th:data-email="${mun.email}"
+                                                th:data-latitude="${mun.latitude}"
+                                                th:data-longitude="${mun.longitude}"
+                                                th:data-gouvernorat="${mun.gouvernorat?.id}"
+                                                title="Modifier">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-info action-btn"
+                                                onclick="showDetails([[${mun.id}]])"
+                                                title="Détails">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr th:if="${#lists.isEmpty(municipalites)}">
+                                    <td colspan="5" class="text-center py-5">
+                                        <div class="text-muted">
+                                            <i class="fas fa-city fa-3x mb-3"></i>
+                                            <h5>Aucune municipalité enregistrée</h5>
+                                            <p class="mb-0">Commencez par ajouter votre première municipalité</p>
+                                            <button class="btn btn-primary mt-3" id="openCreateModalEmptyBtn">
+                                                <i class="fas fa-plus me-2"></i>Ajouter la première municipalité
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div th:replace="~{superAdmin/municipalites/modals :: createModal}"></div>
+    <div th:replace="~{superAdmin/municipalites/modals :: editModal}"></div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+	
+	
+	
+
+
+    <!-- SCRIPT PRINCIPAL COMPLET -->
+   
+	<script>
+	// Variables globales
+	var createMap, editMap, createMarker, editMarker, mainMap;
+	var searchResults = [];
+	var selectedSearchIndex = -1;
+	var currentTooltip = null;
+	var municipalMarkers = [];
+	var currentModalType = null; // 'create' ou 'edit'
+
+	// Fonction pour afficher l'adresse complète
+	function showFullAddress(element) {
+	    if (currentTooltip) {
+	        currentTooltip.style.display = 'none';
+	    }
+	    
+	    const fullAddress = element.getAttribute('data-full-address');
+	    if (!fullAddress) return;
+	    
+	    const tooltip = element.nextElementSibling;
+	    tooltip.innerHTML = `
+	        <div class="small">
+	            <i class="fas fa-map-marker-alt text-danger me-1"></i>
+	            <strong>Adresse complète :</strong><br>
+	            <span>${fullAddress}</span>
+	        </div>
+	    `;
+	    
+	    const rect = element.getBoundingClientRect();
+	    tooltip.style.position = 'fixed';
+	    tooltip.style.left = rect.left + 'px';
+	    tooltip.style.top = (rect.bottom + 5) + 'px';
+	    tooltip.style.display = 'block';
+	    
+	    currentTooltip = tooltip;
+	    
+	    setTimeout(() => {
+	        document.addEventListener('click', function closeTooltip(e) {
+	            if (!tooltip.contains(e.target) && !element.contains(e.target)) {
+	                tooltip.style.display = 'none';
+	                document.removeEventListener('click', closeTooltip);
+	                currentTooltip = null;
+	            }
+	        });
+	    }, 10);
+	}
+
+	// Vérifier si Leaflet est chargé
+	function checkLeafletLoaded() {
+	    if (typeof L === 'undefined') {
+	        console.error('Leaflet non chargé!');
+	        return false;
+	    }
+	    return true;
+	}
+
+	// Fonction pour initialiser la carte principale avec les marqueurs
+	function initMainMap() {
+	    if (!checkLeafletLoaded()) {
+	        console.error('Impossible d\'initialiser la carte: Leaflet non disponible');
+	        return;
+	    }
+	    
+	    console.log('Initialisation de la carte principale avec marqueurs...');
+	    
+	    var mapElement = document.getElementById('mainMap');
+	    if (!mapElement) {
+	        console.error('Élément mainMap non trouvé');
+	        return;
+	    }
+	    
+	    try {
+	        mainMap = L.map('mainMap').setView([36.8, 10.18], 8);
+	        
+	        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+	            attribution: '© OpenStreetMap',
+	            maxZoom: 19
+	        }).addTo(mainMap);
+	        
+	        var municipalIcon = L.icon({
+	            iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+	            iconSize: [25, 41],
+	            iconAnchor: [12, 41],
+	            popupAnchor: [1, -34],
+	            className: 'municipalite-marker'
+	        });
+	        
+	        var mappedCount = 0;
+	        var markersBounds = L.latLngBounds();
+	        
+	        document.querySelectorAll('tbody tr').forEach((row, index) => {
+	            const editBtn = row.querySelector('.edit-btn');
+	            if (editBtn) {
+	                const lat = editBtn.getAttribute('data-latitude');
+	                const lng = editBtn.getAttribute('data-longitude');
+	                const nom = editBtn.getAttribute('data-nom');
+	                const gouvernorat = row.querySelector('.badge-gouvernorat')?.textContent;
+	                const telephone = editBtn.getAttribute('data-telephone');
+	                const email = editBtn.getAttribute('data-email');
+	                const adresse = editBtn.getAttribute('data-adresse');
+	                
+	                if (lat && lng && !isNaN(parseFloat(lat)) && !isNaN(parseFloat(lng))) {
+	                    const latNum = parseFloat(lat);
+	                    const lngNum = parseFloat(lng);
+	                    
+	                    let popupContent = `
+	                        <div class="popup-content">
+	                            <div class="popup-title">${nom}</div>
+	                            <div class="popup-info">
+	                                <i class="fas fa-flag"></i>
+	                                <strong>Gouvernorat:</strong> ${gouvernorat || 'Non spécifié'}
+	                            </div>
+	                    `;
+	                    
+	                    if (telephone) {
+	                        popupContent += `
+	                            <div class="popup-info">
+	                                <i class="fas fa-phone"></i>
+	                                <strong>Téléphone:</strong> ${telephone}
+	                            </div>
+	                        `;
+	                    }
+	                    
+	                    if (email) {
+	                        popupContent += `
+	                            <div class="popup-info">
+	                                <i class="fas fa-envelope"></i>
+	                                <strong>Email:</strong> ${email}
+	                            </div>
+	                        `;
+	                    }
+	                    
+	                    if (adresse) {
+	                        let displayAdresse = adresse;
+	                        if (displayAdresse.length > 100) {
+	                            displayAdresse = displayAdresse.substring(0, 97) + '...';
+	                        }
+	                        popupContent += `
+	                            <div class="popup-info">
+	                                <i class="fas fa-map-marker-alt"></i>
+	                                <strong>Adresse:</strong> ${displayAdresse}
+	                            </div>
+	                        `;
+	                    }
+	                    
+	                    popupContent += `
+	                            <div class="popup-info">
+	                                <i class="fas fa-location-dot"></i>
+	                                <strong>Coordonnées:</strong> ${latNum.toFixed(4)}, ${lngNum.toFixed(4)}
+	                            </div>
+	                            <div class="mt-2">
+	                                <button class="btn btn-sm btn-outline-primary" 
+	                                        onclick="zoomToMunicipalite(${latNum}, ${lngNum})">
+	                                    <i class="fas fa-search-plus"></i> Zoomer
+	                                </button>
+	                                <button class="btn btn-sm btn-outline-info ms-1" 
+	                                        onclick="showMunicipaliteDetails(${editBtn.getAttribute('data-id')})">
+	                                    <i class="fas fa-eye"></i> Détails
+	                                </button>
+	                            </div>
+	                        </div>
+	                    `;
+	                    
+	                    const marker = L.marker([latNum, lngNum], { 
+	                        icon: municipalIcon,
+	                        title: nom 
+	                    }).addTo(mainMap);
+	                    
+	                    marker.bindPopup(popupContent, {
+	                        maxWidth: 300,
+	                        minWidth: 200
+	                    });
+	                    
+	                    row.addEventListener('click', function(e) {
+	                        if (!e.target.closest('.action-btn')) {
+	                            mainMap.setView([latNum, lngNum], 12);
+	                            marker.openPopup();
+	                        }
+	                    });
+	                    
+	                    markersBounds.extend([latNum, lngNum]);
+	                    municipalMarkers.push(marker);
+	                    mappedCount++;
+	                    row.classList.add('has-marker');
+	                }
+	            }
+	        });
+	        
+	        if (mappedCount > 0) {
+	            if (mappedCount === 1) {
+	                mainMap.setView(markersBounds.getCenter(), 12);
+	            } else {
+	                mainMap.fitBounds(markersBounds.pad(0.1));
+	            }
+	            
+	            document.getElementById('mapLegend').innerHTML = 
+	                `<i class="fas fa-map-pin text-danger"></i> ${mappedCount} municipalité${mappedCount > 1 ? 's' : ''} affichée${mappedCount > 1 ? 's' : ''} sur la carte`;
+	        } else {
+	            document.getElementById('mapLegend').innerHTML = 
+	                `<i class="fas fa-exclamation-triangle text-warning"></i> Aucune municipalité avec coordonnées GPS`;
+	        }
+	        
+	        var legend = L.control({position: 'bottomright'});
+	        
+	        legend.onAdd = function(map) {
+	            var div = L.DomUtil.create('div', 'info legend');
+	            div.innerHTML = `
+	                <div style="background: white; padding: 10px; border-radius: 5px; border: 1px solid #ccc;">
+	                    <h6 style="margin: 0 0 5px 0;"><i class="fas fa-map-marked-alt"></i> Légende</h6>
+	                    <div style="display: flex; align-items: center; margin: 3px 0;">
+	                        <img src="https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png" 
+	                             style="width: 20px; height: 32px; filter: hue-rotate(200deg); margin-right: 5px;">
+	                        <span>Municipalité</span>
+	                    </div>
+	                    <div style="font-size: 11px; color: #666; margin-top: 5px;">
+	                        Cliquez sur un marqueur pour les détails
+	                    </div>
+	                </div>
+	            `;
+	            return div;
+	        };
+	        
+	        legend.addTo(mainMap);
+	        
+	        console.log(`Carte principale initialisée avec ${mappedCount} marqueurs`);
+	        
+	    } catch (error) {
+	        console.error('Erreur lors de l\'initialisation de la carte:', error);
+	    }
+	}
+
+	// Fonction pour zoomer sur une municipalité spécifique
+	function zoomToMunicipalite(lat, lng) {
+	    if (mainMap && lat && lng) {
+	        mainMap.setView([lat, lng], 14);
+	        
+	        municipalMarkers.forEach(marker => {
+	            const markerLat = marker.getLatLng().lat;
+	            const markerLng = marker.getLatLng().lng;
+	            if (Math.abs(markerLat - lat) < 0.001 && Math.abs(markerLng - lng) < 0.001) {
+	                marker.openPopup();
+	            }
+	        });
+	    }
+	}
+
+	// Fonction pour afficher les détails d'une municipalité
+	function showMunicipaliteDetails(id) {
+	    window.location.href = '/superAdmin/municipalites/' + id + '/details';
+	}
+
+	// ========== FONCTIONS GÉNÉRIQUES POUR LES MODALS ==========
+
+	// Fonction générique pour initialiser une carte dans une modal
+	function initMapForModal(modalType) {
+	    console.log(`Initialisation de la carte pour ${modalType}...`);
+	    
+	    if (!checkLeafletLoaded()) {
+	        console.error('Leaflet non disponible');
+	        return;
+	    }
+	    
+	    const mapElement = document.getElementById(`${modalType}Map`);
+	    if (!mapElement) {
+	        console.error(`Élément ${modalType}Map non trouvé!`);
+	        return;
+	    }
+	    
+	    try {
+	        const latInput = document.getElementById(`${modalType}Latitude`);
+	        const lngInput = document.getElementById(`${modalType}Longitude`);
+	        
+	        const lat = latInput && latInput.value ? parseFloat(latInput.value) : 36.8;
+	        const lng = lngInput && lngInput.value ? parseFloat(lngInput.value) : 10.18;
+	        
+	        // Supprimer la carte existante si elle existe
+	        if (window[`${modalType}Map`]) {
+	            window[`${modalType}Map`].remove();
+	        }
+	        
+	        // Créer la nouvelle carte
+	        window[`${modalType}Map`] = L.map(`${modalType}Map`).setView([lat, lng], 12);
+	        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+	            attribution: '© OpenStreetMap'
+	        }).addTo(window[`${modalType}Map`]);
+	        
+	        // Créer ou mettre à jour le marqueur
+	        if (window[`${modalType}Marker`]) {
+	            window[`${modalType}Marker`].setLatLng([lat, lng]);
+	        } else {
+	            window[`${modalType}Marker`] = L.marker([lat, lng], {
+	                draggable: true,
+	                icon: L.icon({
+	                    iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+	                    iconSize: [25, 41],
+	                    iconAnchor: [12, 41],
+	                    popupAnchor: [1, -34]
+	                })
+	            }).addTo(window[`${modalType}Map`]);
+	            
+	            // Événement de déplacement du marqueur
+	            window[`${modalType}Marker`].on('dragend', function(e) {
+	                const newLat = e.target.getLatLng().lat.toFixed(6);
+	                const newLng = e.target.getLatLng().lng.toFixed(6);
+	                
+	                document.getElementById(`${modalType}Latitude`).value = newLat;
+	                document.getElementById(`${modalType}Longitude`).value = newLng;
+	                
+	                reverseGeocode(newLat, newLng, modalType);
+	            });
+	        }
+	        
+	        // Événement de clic sur la carte
+	        window[`${modalType}Map`].on('click', function(e) {
+	            const newLat = e.latlng.lat.toFixed(6);
+	            const newLng = e.latlng.lng.toFixed(6);
+	            
+	            document.getElementById(`${modalType}Latitude`).value = newLat;
+	            document.getElementById(`${modalType}Longitude`).value = newLng;
+	            
+	            if (window[`${modalType}Marker`]) {
+	                window[`${modalType}Marker`].setLatLng(e.latlng);
+	            } else {
+	                window[`${modalType}Marker`] = L.marker(e.latlng, {draggable: true}).addTo(window[`${modalType}Map`]);
+	            }
+	            
+	            reverseGeocode(newLat, newLng, modalType);
+	        });
+	        
+	        console.log(`Carte ${modalType} initialisée`);
+	        
+	    } catch (error) {
+	        console.error(`Erreur ${modalType} carte:`, error);
+	    }
+	}
+
+	// Fonction générique pour configurer les événements de recherche d'une modal
+	function setupSearchEvents(modalType) {
+	    const searchInput = document.getElementById(`${modalType}SearchLocation`);
+	    const searchBtn = document.getElementById(`${modalType}SearchBtn`);
+	    const searchContainer = document.getElementById(`${modalType}SearchResults`);
+	    
+	    if (!searchContainer) {
+	        console.error(`Conteneur de résultats de recherche (${modalType}) non trouvé`);
+	        return;
+	    }
+	    
+	    let searchTimeout;
+	    searchResults = [];
+	    
+	    // Pré-remplir le champ de recherche avec l'adresse actuelle
+	    const addressField = document.getElementById(`${modalType}Adresse`);
+	    if (searchInput && addressField && addressField.value) {
+	        searchInput.value = addressField.value;
+	    }
+	    
+	    // Recherche lors de la saisie
+	    searchInput.addEventListener('input', function(e) {
+	        clearTimeout(searchTimeout);
+	        const query = this.value.trim();
+	        
+	        if (query.length < 2) {
+	            searchContainer.style.display = 'none';
+	            return;
+	        }
+	        
+	        searchContainer.innerHTML = `
+	            <div class="p-3 text-center">
+	                <div class="spinner-border spinner-border-sm text-primary" role="status">
+	                    <span class="visually-hidden">Chargement...</span>
+	                </div>
+	                <span class="ms-2">Recherche en cours...</span>
+	            </div>
+	        `;
+	        searchContainer.style.display = 'block';
+	        selectedSearchIndex = -1;
+	        
+	        searchTimeout = setTimeout(() => {
+	            searchLocation(query, modalType, searchContainer);
+	        }, 400);
+	    });
+	    
+	    // Recherche avec le bouton
+	    searchBtn.addEventListener('click', function() {
+	        const query = searchInput.value.trim();
+	        if (query) {
+	            searchLocation(query, modalType, searchContainer);
+	        }
+	    });
+	    
+	    // Recherche avec Entrée
+	    searchInput.addEventListener('keypress', function(e) {
+	        if (e.key === 'Enter') {
+	            e.preventDefault();
+	            const query = this.value.trim();
+	            if (query) {
+	                searchLocation(query, modalType, searchContainer);
+	            }
+	        }
+	    });
+	    
+	    // Fermer les résultats en cliquant ailleurs
+	    document.addEventListener('click', function(e) {
+	        if (!searchInput.contains(e.target) && !searchContainer.contains(e.target)) {
+	            searchContainer.style.display = 'none';
+	            selectedSearchIndex = -1;
+	        }
+	    });
+	}
+
+	// Fonction générique pour rechercher des lieux
+	function searchLocation(query, modalType, resultsContainer) {
+	    const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}%20Tunisie&format=json&limit=8&countrycodes=tn&accept-language=fr&addressdetails=1`;
+	    
+	    fetch(url)
+	        .then(response => response.json())
+	        .then(data => {
+	            searchResults = data;
+	            
+	            if (data.length === 0) {
+	                resultsContainer.innerHTML = `
+	                    <div class="p-3 text-center text-muted">
+	                        <i class="fas fa-search mb-2"></i>
+	                        <p class="mb-0">Aucun résultat trouvé</p>
+	                        <small>Essayez avec d'autres termes de recherche</small>
+	                    </div>
+	                `;
+	                return;
+	            }
+	            
+	            let resultsHTML = '';
+	            
+	            data.forEach((result, index) => {
+	                let displayAddress = result.display_name;
+	                if (displayAddress.length > 100) {
+	                    displayAddress = displayAddress.substring(0, 97) + '...';
+	                }
+	                
+	                resultsHTML += `
+	                    <div class="search-result-item" data-index="${index}" data-modal="${modalType}">
+	                        <div class="result-content">
+	                            <div class="result-details">
+	                                <div class="result-title">${result.display_name.split(',')[0]}</div>
+	                                <div class="result-address">${displayAddress}</div>
+	                                <small class="text-muted">
+	                                    <i class="fas fa-location-dot"></i>
+	                                    ${parseFloat(result.lat).toFixed(4)}, ${parseFloat(result.lon).toFixed(4)}
+	                                </small>
+	                            </div>
+	                        </div>
+	                    </div>
+	                `;
+	            });
+	            
+	            resultsContainer.innerHTML = resultsHTML;
+	            
+	            // Ajouter les événements aux items
+	            resultsContainer.querySelectorAll('.search-result-item').forEach(item => {
+	                item.addEventListener('click', function() {
+	                    const resultIndex = parseInt(this.dataset.index);
+	                    const itemModalType = this.dataset.modal;
+	                    selectSearchResult(resultIndex, itemModalType);
+	                });
+	            });
+	        })
+	        .catch(error => {
+	            console.error('Erreur de recherche:', error);
+	            resultsContainer.innerHTML = `
+	                <div class="p-3 text-center text-danger">
+	                    <i class="fas fa-exclamation-triangle mb-2"></i>
+	                    <p class="mb-0">Erreur de recherche</p>
+	                    <small>Veuillez réessayer plus tard</small>
+	                </div>
+	            `;
+	        });
+	}
+
+	// Fonction générique pour sélectionner un résultat de recherche
+	function selectSearchResult(index, modalType) {
+	    const result = searchResults[index];
+	    if (!result) return;
+	    
+	    const searchInput = document.getElementById(`${modalType}SearchLocation`);
+	    const resultsContainer = document.getElementById(`${modalType}SearchResults`);
+	    const map = window[`${modalType}Map`];
+	    const marker = window[`${modalType}Marker`];
+	    
+	    if (searchInput) searchInput.value = result.display_name;
+	    if (resultsContainer) resultsContainer.style.display = 'none';
+	    selectedSearchIndex = -1;
+	    
+	    const lat = parseFloat(result.lat);
+	    const lng = parseFloat(result.lon);
+	    
+	    if (map) {
+	        map.setView([lat, lng], 14);
+	    }
+	    
+	    if (marker) {
+	        marker.setLatLng([lat, lng]);
+	    } else if (map) {
+	        window[`${modalType}Marker`] = L.marker([lat, lng], {draggable: true}).addTo(map);
+	    }
+	    
+	    document.getElementById(`${modalType}Latitude`).value = lat.toFixed(6);
+	    document.getElementById(`${modalType}Longitude`).value = lng.toFixed(6);
+	    document.getElementById(`${modalType}Adresse`).value = result.display_name;
+	    
+	    // Mettre à jour le nom seulement pour la création ou si vide
+	    const nomField = document.getElementById(`${modalType}Nom`);
+	    if (nomField && (modalType === 'create' || !nomField.value || nomField.value === '')) {
+	        let nom = '';
+	        if (result.display_name.toLowerCase().includes('municipalité')) {
+	            const match = result.display_name.match(/Municipalité de (.+?)(,|$)/i);
+	            nom = match ? match[1] : result.display_name.split(',')[0];
+	        } else if (result.display_name.toLowerCase().includes('mairie')) {
+	            const match = result.display_name.match(/Mairie de (.+?)(,|$)/i);
+	            nom = match ? match[1] : result.display_name.split(',')[0];
+	        } else if (result.address && result.address.city) {
+	            nom = result.address.city;
+	        } else {
+	            nom = result.display_name.split(',')[0];
+	        }
+	        
+	        const finalNom = modalType === 'create' ? 'Municipalité de ' + nom : nom;
+	        nomField.value = nom.includes('Municipalité') ? nom : finalNom;
+	    }
+	}
+
+	// Fonction générique pour le géocodage inverse
+	function reverseGeocode(lat, lng, modalType) {
+	    const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1&accept-language=fr`;
+	    
+	    fetch(url)
+	        .then(response => response.json())
+	        .then(data => {
+	            if (data && data.display_name) {
+	                const address = data.display_name;
+	                const addressField = document.getElementById(`${modalType}Adresse`);
+	                if (addressField) {
+	                    addressField.value = address;
+	                }
+	                
+	                // Pour la création, remplir le nom si vide
+	                if (modalType === 'create' && data.address) {
+	                    const nomField = document.getElementById(`${modalType}Nom`);
+	                    if (nomField && !nomField.value) {
+	                        const city = data.address.city || data.address.town || 
+	                                   data.address.village || data.address.municipality ||
+	                                   data.address.county;
+	                        if (city) {
+	                            nomField.value = 'Municipalité de ' + city;
+	                        }
+	                    }
+	                }
+	            }
+	        })
+	        .catch(error => {
+	            console.error('Erreur géocodage inverse:', error);
+	        });
+	}
+
+	// Fonction générique pour ouvrir une modal
+
+	
+	// Fonction générique pour ouvrir une modal
+	function openModal(modalType, button = null) {
+	    console.log(`Ouverture de la modal ${modalType}...`);
+	    currentModalType = modalType;
+	    
+	    const modalId = `${modalType}Modal`;
+	    const modal = document.getElementById(modalId);
+	    
+	    if (!modal) {
+	        console.error(`Modal ${modalId} non trouvée!`);
+	        return;
+	    }
+	    
+	    // Remplir les champs pour l'édition
+	    if (modalType === 'edit' && button) {
+	        document.getElementById('editId').value = button.getAttribute('data-id');
+	        document.getElementById('editNom').value = button.getAttribute('data-nom');
+	        document.getElementById('editAdresse').value = button.getAttribute('data-adresse') || '';
+	        document.getElementById('editTelephone').value = button.getAttribute('data-telephone') || '';
+	        document.getElementById('editEmail').value = button.getAttribute('data-email') || '';
+	        document.getElementById('editLatitude').value = button.getAttribute('data-latitude') || '';
+	        document.getElementById('editLongitude').value = button.getAttribute('data-longitude') || '';
+	        
+	        // CORRECTION: Utiliser editGouvernorat au lieu de editGouvernoratId
+	        const gouvernoratId = button.getAttribute('data-gouvernorat');
+	        if (gouvernoratId) {
+	            document.getElementById('editGouvernorat').value = gouvernoratId;
+	        }
+	    }
+	    
+	    // Réinitialiser pour la création
+	    if (modalType === 'create') {
+	        resetForm(modalType);
+	    }
+	    
+	    modal.classList.add('show');
+	    modal.style.display = 'block';
+	    modal.setAttribute('aria-hidden', 'false');
+	    
+	    const backdrop = document.createElement('div');
+	    backdrop.className = 'modal-backdrop fade show';
+	    backdrop.id = `${modalType}ModalBackdrop`;
+	    document.body.appendChild(backdrop);
+	    
+	    backdrop.onclick = function() {
+	        closeModal(modalType);
+	    };
+	    
+	    setTimeout(() => {
+	        initMapForModal(modalType);
+	        setupSearchEvents(modalType);
+	    }, 100);
+	    
+	    document.addEventListener('keydown', function handleEsc(e) {
+	        if (e.key === 'Escape') closeModal(modalType);
+	    });
+	    
+	    const closeButtons = modal.querySelectorAll('[data-bs-dismiss="modal"], .btn-close');
+	    closeButtons.forEach(btn => {
+	        btn.onclick = function() {
+	            closeModal(modalType);
+	        };
+	    });
+	}
+	
+	
+
+	// Fonction générique pour réinitialiser un formulaire
+	function resetForm(modalType) {
+	    const form = document.querySelector(`#${modalType}Modal form`);
+	    if (form) {
+	        form.reset();
+	        document.getElementById(`${modalType}Latitude`).value = '36.8';
+	        document.getElementById(`${modalType}Longitude`).value = '10.18';
+	        document.getElementById(`${modalType}Adresse`).value = '';
+	        
+	        const searchInput = document.getElementById(`${modalType}SearchLocation`);
+	        if (searchInput) searchInput.value = '';
+	    }
+	}
+
+	// Fonction générique pour fermer une modal
+	function closeModal(modalType) {
+	    const modal = document.getElementById(`${modalType}Modal`);
+	    const backdrop = document.getElementById(`${modalType}ModalBackdrop`);
+	    
+	    if (modal) {
+	        modal.classList.remove('show');
+	        modal.style.display = 'none';
+	        modal.setAttribute('aria-hidden', 'true');
+	    }
+	    
+	    if (backdrop) backdrop.remove();
+	    
+	    if (window[`${modalType}Map`]) {
+	        window[`${modalType}Map`].remove();
+	        window[`${modalType}Map`] = null;
+	        window[`${modalType}Marker`] = null;
+	    }
+	    
+	    const searchContainer = document.getElementById(`${modalType}SearchResults`);
+	    if (searchContainer) {
+	        searchContainer.style.display = 'none';
+	    }
+	    
+	    searchResults = [];
+	    selectedSearchIndex = -1;
+	    currentModalType = null;
+	}
+
+	// Fonction pour afficher les détails
+	function showDetails(id) {
+	    window.location.href = '/superAdmin/municipalites/' + id + '/details';
+	}
+
+	// Initialisation quand la page est chargée
+	document.addEventListener('DOMContentLoaded', function() {
+	    console.log('Page chargée, démarrage initialisation...');
+	    
+	    setTimeout(function() {
+	        initMainMap();
+	        
+	        // Bouton création
+	        const createBtn = document.getElementById('openCreateModalBtn');
+	        if (createBtn) {
+	            createBtn.addEventListener('click', function() {
+	                openModal('create');
+	            });
+	        }
+	        
+	        // Bouton création (tableau vide)
+	        const createEmptyBtn = document.getElementById('openCreateModalEmptyBtn');
+	        if (createEmptyBtn) {
+	            createEmptyBtn.addEventListener('click', function() {
+	                openModal('create');
+	            });
+	        }
+	        
+	        // Boutons d'édition
+	        document.querySelectorAll('.edit-btn').forEach(btn => {
+	            btn.addEventListener('click', function() {
+	                openModal('edit', this);
+	            });
+	        });
+	        
+	        console.log('Initialisation terminée');
+	    }, 500);
+	});
+	</script>
+	
+	
+</body>
+</html> 

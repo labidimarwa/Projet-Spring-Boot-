@@ -19,7 +19,7 @@ public class SecurityConfig {
                 .requestMatchers("/css/**", "/js/**", "/images/**", "/webjars/**").permitAll()
                 .requestMatchers("/", "/login", "/inscription", "/public/**", "/h2-console/**").permitAll()
                 .requestMatchers("/forgot-password", "/verify-code", "/reset-password", "/resend-code").permitAll()
-                .requestMatchers("/admin/**").hasRole("ADMIN_MUNICIPAL")
+                .requestMatchers("/admin-municipal/**").hasRole("ADMIN_MUNICIPAL")
                 .requestMatchers("/agent/**").hasRole("AGENT_MUNICIPAL")
                 .requestMatchers("/citoyen/**").hasRole("CITOYEN")
                 .requestMatchers("/superAdmin/**").hasRole("SUPER_ADMIN")

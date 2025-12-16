@@ -62,7 +62,10 @@ public class Utilisateur {
         return "UTILISATEUR";
     }
     
-    
+    @Transient
+    public String getNomComplet() {
+        return prenom + " " + nom;
+    }
     
 
 }

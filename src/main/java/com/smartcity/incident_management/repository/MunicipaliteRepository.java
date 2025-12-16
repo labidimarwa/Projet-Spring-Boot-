@@ -72,7 +72,21 @@ public interface MunicipaliteRepository extends JpaRepository<Municipalite, Stri
     Optional<Municipalite> findByIdWithDetails(@Param("id") String id);
     
     
+ 
     
     
     
+    @Query("SELECT COUNT(m) FROM Municipalite m WHERE m.adminMunicipalite IS NOT NULL")
+    long countMunicipalitesWithAdmin();
+
+    @Query("SELECT m FROM Municipalite m LEFT JOIN FETCH m.adminMunicipalite WHERE m.adminMunicipalite IS NULL ORDER BY m.nom")
+    List<Municipalite> findMunicipalitesWithoutAdmin();
+    
+    
+    
+    
+ // Dans MunicipaliteRepository
+    List<Municipalite> findByAdminMunicipaliteIsNull();
+    List<Municipalite> findByAdminMunicipaliteIsNotNull();
+    long countByAdminMunicipaliteIsNotNull();
 }

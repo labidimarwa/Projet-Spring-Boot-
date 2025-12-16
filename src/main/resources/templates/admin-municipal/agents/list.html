@@ -1,0 +1,1029 @@
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" 
+      xmlns:sec="http://www.thymeleaf.org/thymeleaf-extras-springsecurity5">
+<head th:replace="~{layout :: head}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion des Agents Municipaux</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+	
+
+    <style>
+	
+		
+		.stats-card.bg-warning {
+		    background-color: #e67e22 !important;
+		}
+		
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <!-- Navigation -->
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+        <div th:replace="~{fragments/appbar :: appbar}"></div>
+        
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Flash Messages -->
+			<div id="flash-container" style="position: absolute; left: -9999px; top: -9999px; visibility: hidden;">
+						<span id="flash-success" th:text="${successMessage}"></span>
+						<span id="flash-error" th:text="${errorMessage}"></span>
+						<span id="flash-warning" th:text="${warningMessage}"></span>
+						<span id="flash-info" th:text="${infoMessage}"></span>
+					</div>
+            
+            <!-- Main Content Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h1 class="h2">
+                        <i class="fas fa-user-shield me-2"></i>Agents Municipaux
+                    </h1>
+                    <p class="text-muted mb-0">
+                        <i class="fas fa-city me-1"></i>
+                        <span th:text="${municipalite.nom}"></span>
+                        <span th:if="${municipalite.gouvernorat}" 
+                              class="ms-2 text-muted">
+                              (<span th:text="${municipalite.gouvernorat.nom}"></span>)
+                        </span>
+                    </p>
+                </div>
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createAgentModal">
+                    <i class="fas fa-user-plus me-1"></i>Nouvel Agent
+                </button>
+				
+	
+				
+            </div>
+            
+            <!-- Dashboard Stats -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card stats-card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title">Total Agents</h6>
+                                    <h2 th:text="${dashboardStats.totalAgents}" class="mb-0">0</h2>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-users fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-3">
+                    <div class="card stats-card bg-warning text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title">Incidents Assignés</h6>
+                                    <h2 th:text="${dashboardStats.totalIncidentsAssignes}" class="mb-0">0</h2>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-tasks fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card stats-card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title">Taux de Résolution</h6>
+                                    <h2 th:text="${dashboardStats.tauxResolution} + ' %'" class="mb-0">0%</h2>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-chart-line fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Liste des Agents -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="fas fa-list me-2"></i>Liste des Agents Municipaux
+                        <small class="text-muted ms-2" th:text="'(' + ${agents.size()} + ')'"></small>
+                    </h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Nom & Prénom</th>
+                                    <th>Email</th>
+                                    <th>Téléphone</th>
+                                    <th>Matricule</th>
+                                    <th>Département</th>
+                                    <th>Statut</th>
+                                    <th>Incidents</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="agent : ${agents}" class="agent-card">
+                                    <td>
+                                        <strong th:text="${agent.prenom + ' ' + agent.nom}"></strong>
+                                        <div class="text-muted small" th:text="'ID: ' + ${agent.id}"></div>
+                                    </td>
+                                    <td th:text="${agent.email}"></td>
+                                    <td th:text="${agent.telephone ?: 'Non renseigné'}"></td>
+                                    <td th:text="${agent.matricule ?: 'Non renseigné'}"></td>
+                                    <td>
+                                        <span class="badge bg-secondary">
+                                            <i class="fas fa-sitemap me-1"></i>
+                                            <span th:text="${agent.departementNom}"></span>
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span th:if="${agent.statut == 'ACTIF'}" 
+                                              class="badge bg-success">
+                                              <i class="fas fa-check-circle me-1"></i>Actif
+                                        </span>
+                                        <span th:if="${agent.statut == 'INACTIF'}" 
+                                              class="badge bg-secondary">
+                                              <i class="fas fa-times-circle me-1"></i>Inactif
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex flex-column small">
+                                            <span class="text-primary">
+                                                <i class="fas fa-tasks me-1"></i>
+                                                Assignés: <strong th:text="${agent.incidentsAssignesCount}"></strong>
+                                            </span>
+                                            <span class="text-success">
+                                                <i class="fas fa-check me-1"></i>
+                                                Résolus: <strong th:text="${agent.incidentsResolusCount}"></strong>
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td class="text-end action-buttons">
+                                        <!-- Bouton Modifier -->
+                                        <button type="button" 
+                                                class="btn btn-sm btn-outline-warning edit-agent-btn"
+                                                th:data-id="${agent.id}"
+                                                th:data-nom="${agent.nom}"
+                                                th:data-prenom="${agent.prenom}"
+                                                th:data-email="${agent.email}"
+                                                th:data-telephone="${agent.telephone}"
+                                                th:data-matricule="${agent.matricule}"
+                                                th:data-departement-id="${agent.departementId}"
+                                                title="Modifier">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        
+                           
+                                        <!-- Bouton Supprimer -->
+                                        <button type="button" 
+                                                class="btn btn-sm btn-outline-danger delete-agent-btn"
+                                                th:data-id="${agent.id}"
+                                                th:data-name="${agent.prenom + ' ' + agent.nom}"
+                                                th:data-email="${agent.email}"
+                                                th:data-departement="${agent.departementNom}"
+                                                title="Supprimer">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr th:if="${#lists.isEmpty(agents)}">
+                                    <td colspan="8" class="text-center py-5 text-muted">
+                                        <i class="fas fa-users fa-3x mb-3"></i>
+                                        <h5>Aucun agent municipal</h5>
+                                        <p class="mb-0">Créez votre premier agent municipal</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Agents par Département -->
+            <div th:if="${dashboardStats.agentsParDepartement != null && !dashboardStats.agentsParDepartement.isEmpty()}" 
+                 class="card mt-4">
+                <div class="card-header card-header-custom">
+                    <h5 class="mb-0">
+                        <i class="fas fa-chart-pie me-2"></i>Répartition des Agents par Département
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div th:each="dept : ${dashboardStats.agentsParDepartement}" 
+                             class="col-md-4 mb-3">
+                            <div class="card">
+                                <div class="card-body">
+                                    <h6 class="card-title" th:text="${dept[0]}"></h6>
+                                    <p class="card-text">
+                                        <span class="badge bg-primary fs-6">
+                                            <i class="fas fa-users me-1"></i>
+                                            <span th:text="${dept[1]}"></span> agents
+                                        </span>
+                                    </p>
+                               
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+    
+    
+	<div class="modal fade" id="createAgentModal" tabindex="-1" aria-labelledby="createAgentModalLabel" aria-hidden="true">
+	       <div class="modal-dialog modal-lg">
+	           <div class="modal-content">
+	               <div class="modal-header bg-primary text-white">
+	                   <h5 class="modal-title" id="createAgentModalLabel">
+	                       <i class="fas fa-user-plus me-2"></i>Créer un Agent Municipal
+	                   </h5>
+	                   <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+	               </div>
+	               <form th:action="@{/admin-municipal/agents/create}" method="post" th:object="${agentDTO}">
+	                   <input type="hidden" name="_csrf" th:value="${_csrf.token}">
+	                   <div class="modal-body">
+	                       <div class="row">
+	                           <!-- Informations personnelles -->
+	                           <div class="col-md-6">
+	                               <h6 class="border-bottom pb-2 mb-3">
+	                                   <i class="fas fa-user me-1"></i>Informations personnelles
+	                               </h6>
+	                               
+	                               <div class="mb-3">
+	                                   <label for="nom" class="form-label">Nom *</label>
+	                                   <input type="text" class="form-control" id="nom" th:field="*{nom}" 
+	                                          placeholder="Entrez le nom" required>
+	                               </div>
+	                               
+	                               <div class="mb-3">
+	                                   <label for="prenom" class="form-label">Prénom *</label>
+	                                   <input type="text" class="form-control" id="prenom" th:field="*{prenom}" 
+	                                          placeholder="Entrez le prénom" required>
+	                               </div>
+	                               
+	                               <div class="mb-3">
+	                                   <label for="email" class="form-label">Email *</label>
+	                                   <input type="email" class="form-control" id="email" th:field="*{email}" 
+	                                          placeholder="exemple@municipalite.tn" required
+	                                          onblur="AgentManager.checkEmailAvailability(this.value, null)">
+	                                   <div id="email-feedback" class="form-text"></div>
+	                               </div>
+	                               
+	                               <div class="mb-3">
+	                                   <label for="telephone" class="form-label">Téléphone</label>
+	                                   <input type="tel" class="form-control" id="telephone" th:field="*{telephone}" 
+	                                          placeholder="12345678" pattern="[0-9]{8}">
+	                               </div>
+	                           </div>
+	                           
+	                           <!-- Informations professionnelles -->
+	                           <div class="col-md-6">
+	                               <h6 class="border-bottom pb-2 mb-3">
+	                                   <i class="fas fa-briefcase me-1"></i>Informations professionnelles
+	                               </h6>
+	                               
+	                               <div class="mb-3">
+	                                   <label for="matricule" class="form-label">Matricule</label>
+	                                   <input type="text" class="form-control" id="matricule" th:field="*{matricule}" 
+	                                          placeholder="Matricule administratif"
+	                                          onblur="AgentManager.checkMatriculeAvailability(this.value, null)">
+	                                   <div id="matricule-feedback" class="form-text"></div>
+	                               </div>
+	                               
+	                               <div class="mb-3">
+	                                   <label for="motDePasse" class="form-label">Mot de passe *</label>
+	                                   <input type="password" class="form-control" id="motDePasse" th:field="*{motDePasse}" 
+	                                          placeholder="Minimum 8 caractères" required minlength="8">
+	                                   <div class="form-text">
+	                                       <small>Le mot de passe sera envoyé par email à l'agent</small>
+	                                   </div>
+	                               </div>
+	                               
+	                               <div class="mb-3">
+	                                   <label for="departementId" class="form-label">Département *</label>
+	                                   <select class="form-select" id="departementId" th:field="*{departementId}" required>
+	                                       <option value="">Sélectionnez un département</option>
+	                                       <option th:each="departement : ${departements}"
+	                                               th:value="${departement.id}"
+	                                               th:text="${departement.nom}">
+	                                       </option>
+	                                   </select>
+	                               </div>
+	                               
+	                               <div class="alert alert-info">
+	                                   <div class="d-flex">
+	                                       <i class="fas fa-info-circle me-2 mt-1"></i>
+	                                       <div>
+	                                           <small>
+	                                               <strong>Information :</strong> L'agent sera automatiquement assigné à la municipalité
+	                                               <span th:text="${municipalite.nom}" class="fw-bold"></span>
+	                                           </small>
+	                                       </div>
+	                                   </div>
+	                               </div>
+	                           </div>
+	                       </div>
+	                   </div>
+	                   <div class="modal-footer">
+	                       <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+	                       <button type="submit" class="btn btn-primary" id="createSubmitBtn">
+	                           <i class="fas fa-save me-1"></i>Créer l'agent
+	                       </button>
+	                   </div>
+	               </form>
+	           </div>
+	       </div>
+	   </div>
+	   
+	   <!-- Modal de modification d'agent -->
+	   <div class="modal fade" id="createAgentModal" tabindex="-1" aria-labelledby="createAgentModalLabel" aria-hidden="true">
+	          <div class="modal-dialog modal-lg modal-lg-custom">
+	              <div class="modal-content">
+	                  <div class="modal-header bg-success text-white">
+	                      <h5 class="modal-title" id="createAgentModalLabel">
+	                          <i class="fas fa-user-plus me-2"></i>Créer un Agent Municipal
+	                      </h5>
+	                      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+	                  </div>
+	               <form id="editAgentForm" method="post">
+	                   <input type="hidden" id="editAgentId" name="id">
+	                   <input type="hidden" name="_csrf" th:value="${_csrf.token}">
+	                   
+	                   <div class="modal-body">
+	                       <div class="row">
+	                           <!-- Informations personnelles -->
+	                           <div class="col-md-6">
+	                               <h6 class="border-bottom pb-2 mb-3">
+	                                   <i class="fas fa-user me-1"></i>Informations personnelles
+	                               </h6>
+	                               
+	                               <div class="mb-3">
+	                                   <label for="editNom" class="form-label">Nom *</label>
+	                                   <input type="text" class="form-control" id="editNom" name="nom" 
+	                                          placeholder="Entrez le nom" required>
+	                               </div>
+	                               
+	                               <div class="mb-3">
+	                                   <label for="editPrenom" class="form-label">Prénom *</label>
+	                                   <input type="text" class="form-control" id="editPrenom" name="prenom" 
+	                                          placeholder="Entrez le prénom" required>
+	                               </div>
+	                               
+	                               <div class="mb-3">
+	                                   <label for="editEmail" class="form-label">Email *</label>
+	                                   <input type="email" class="form-control" id="editEmail" name="email" 
+	                                          placeholder="exemple@municipalite.tn" required
+	                                          onblur="AgentManager.checkEditEmailAvailability(this.value, document.getElementById('editAgentId').value)">
+	                                   <div id="editEmailFeedback" class="form-text"></div>
+	                               </div>
+	                               
+	                               <div class="mb-3">
+	                                   <label for="editTelephone" class="form-label">Téléphone</label>
+	                                   <input type="tel" class="form-control" id="editTelephone" name="telephone" 
+	                                          placeholder="12345678" pattern="[0-9]{8}">
+	                               </div>
+	                           </div>
+	                           
+	                           <!-- Informations professionnelles -->
+	                           <div class="col-md-6">
+	                               <h6 class="border-bottom pb-2 mb-3">
+	                                   <i class="fas fa-briefcase me-1"></i>Informations professionnelles
+	                               </h6>
+	                               
+	                               <div class="mb-3">
+	                                   <label for="editMatricule" class="form-label">Matricule</label>
+	                                   <input type="text" class="form-control" id="editMatricule" name="matricule" 
+	                                          placeholder="Matricule administratif"
+	                                          onblur="AgentManager.checkEditMatriculeAvailability(this.value, document.getElementById('editAgentId').value)">
+	                                   <div id="editMatriculeFeedback" class="form-text"></div>
+	                               </div>
+	                               
+	                               <div class="mb-3">
+	                                   <label for="editDepartementId" class="form-label">Département *</label>
+	                                   <select class="form-select" id="editDepartementId" name="departementId" required>
+	                                       <option value="">Sélectionnez un département</option>
+	                                       <option th:each="departement : ${departements}"
+	                                               th:value="${departement.id}"
+	                                               th:text="${departement.nom}">
+	                                       </option>
+	                                   </select>
+	                               </div>
+	                               
+	                               <div class="alert alert-info">
+	                                   <div class="d-flex">
+	                                       <i class="fas fa-info-circle me-2 mt-1"></i>
+	                                       <div>
+	                                           <small>
+	                                               <strong>Municipalité :</strong> 
+	                                               <span th:text="${municipalite.nom}" class="fw-bold"></span>
+	                                           </small>
+	                                       </div>
+	                                   </div>
+	                               </div>
+	                           </div>
+	                       </div>
+	                       
+	                       <div class="alert alert-warning">
+	                           <div class="d-flex">
+	                               <i class="fas fa-exclamation-triangle me-2 mt-1"></i>
+	                               <div>
+	                                   <small>
+	                                       <strong>Note :</strong> Le mot de passe n'est pas modifiable ici.
+	                                       Utilisez la fonction de réinitialisation de mot de passe si nécessaire.
+	                                   </small>
+	                               </div>
+	                           </div>
+	                       </div>
+	                   </div>
+	                   <div class="modal-footer">
+	                       <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+	                       <button type="submit" class="btn btn-warning" id="editSubmitBtn">
+	                           <i class="fas fa-save me-1"></i>Enregistrer les modifications
+	                       </button>
+	                   </div>
+	               </form>
+	           </div>
+	       </div>
+	   </div>
+	   
+	   <!-- Modal de réinitialisation de mot de passe -->
+	   <div class="modal fade" id="resetPasswordModal" tabindex="-1" aria-labelledby="resetPasswordModalLabel" aria-hidden="true">
+	       <div class="modal-dialog">
+	           <div class="modal-content">
+	               <div class="modal-header bg-info text-white">
+	                   <h5 class="modal-title" id="resetPasswordModalLabel">
+	                       <i class="fas fa-key me-2"></i>Réinitialiser le mot de passe
+	                   </h5>
+	                   <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+	               </div>
+	               <form id="resetPasswordForm" method="post">
+	                   <input type="hidden" id="resetAgentId" name="id">
+	                   <input type="hidden" name="_csrf" th:value="${_csrf.token}">
+	                   
+	                   <div class="modal-body">
+	                       <div id="resetAgentInfo" class="mb-3">
+	                           <p>Agent: <strong id="resetAgentName"></strong></p>
+	                           <p>Email: <span id="resetAgentEmail" class="text-muted"></span></p>
+	                       </div>
+	                       
+	                       <div class="mb-3">
+	                           <label for="newPassword" class="form-label">Nouveau mot de passe *</label>
+	                           <div class="input-group">
+	                               <input type="password" class="form-control" id="newPassword" name="newPassword" 
+	                                      placeholder="Minimum 8 caractères" required minlength="8">
+	                               <button class="btn btn-outline-secondary" type="button" id="generatePasswordBtn">
+	                                   <i class="fas fa-random"></i> Générer
+	                               </button>
+	                           </div>
+	                           <div class="form-text">
+	                               <small>Le nouveau mot de passe sera envoyé par email à l'agent</small>
+	                           </div>
+	                       </div>
+	                       
+	                       <div class="alert alert-warning">
+	                           <div class="d-flex">
+	                               <i class="fas fa-exclamation-triangle me-2 mt-1"></i>
+	                               <div>
+	                                   <small>
+	                                       <strong>Attention :</strong> 
+	                                       L'agent devra se reconnecter avec le nouveau mot de passe.
+	                                   </small>
+	                               </div>
+	                           </div>
+	                       </div>
+	                   </div>
+	                   <div class="modal-footer">
+	                       <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+	                       <button type="submit" class="btn btn-info">
+	                           <i class="fas fa-save me-1"></i>Réinitialiser
+	                       </button>
+	                   </div>
+	               </form>
+	           </div>
+	       </div>
+	   </div>
+	   <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+ 
+	<script th:src="@{/js/flash-messages.js}"></script>
+    <!-- Scripts -->
+    <script th:inline="javascript">
+		/*<![CDATA[*/
+		// Variables globales pour le JavaScript
+		const checkEmailUrl = /*[[@{/admin-municipal/agents/check-email}]]*/ '';
+		const checkMatriculeUrl = /*[[@{/admin-municipal/agents/check-matricule}]]*/ '';
+		const checkCanDeleteUrl = /*[[@{/admin-municipal/agents/can-delete/{id}(id=0)}]]*/ '';
+		const csrfToken = /*[[${_csrf.token}]]*/ '';
+
+		// Initialisation
+		document.addEventListener('DOMContentLoaded', function() {
+		    // Mettre à jour les URLs dans AgentManager
+		    if (typeof AgentManager !== 'undefined') {
+		        AgentManager.checkEmailUrl = checkEmailUrl;
+		        AgentManager.checkMatriculeUrl = checkMatriculeUrl;
+		        AgentManager.checkCanDeleteUrl = checkCanDeleteUrl;
+		        AgentManager.csrfToken = csrfToken;
+		    }
+		});
+		/*]]>*/
+		
+		/**
+		 * Gestionnaire des agents municipaux
+		 */
+		const AgentManager = {
+		    // Variables globales
+		    checkEmailUrl: '/admin-municipal/agents/check-email',
+		    checkMatriculeUrl: '/admin-municipal/agents/check-matricule',
+		    checkCanDeleteUrl: '/admin-municipal/agents/can-delete',
+		    csrfToken: document.querySelector('meta[name="_csrf"]') ? 
+		               document.querySelector('meta[name="_csrf"]').getAttribute('content') : 
+		               document.querySelector('input[name="_csrf"]').value,
+		    
+		    // Initialisation
+		    init: function() {
+		        this.setupModals();
+		        this.setupEventListeners();
+		        this.setupFormValidation();
+		        console.log('AgentManager initialized');
+		        
+		        // Afficher les messages flash
+		        setTimeout(() => {
+		            if (window.FlashMessages && typeof window.FlashMessages.show === 'function') {
+		                window.FlashMessages.show();
+		            }
+		        }, 300);
+		    },
+		    
+		    // Configuration des modals
+		    setupModals: function() {
+		        // Modal de création - réinitialisation
+		        $('#createAgentModal').on('show.bs.modal', function() {
+		            $('#email-feedback').html('');
+		            $('#matricule-feedback').html('');
+		        });
+		        
+		        $('#createAgentModal').on('hidden.bs.modal', function() {
+		            $(this).find('form')[0].reset();
+		            $('#email-feedback').html('');
+		            $('#matricule-feedback').html('');
+		        });
+		        
+		        // Modal d'édition - réinitialisation
+		        $('#editAgentModal').on('hidden.bs.modal', function() {
+		            $('#editEmailFeedback').html('');
+		            $('#editMatriculeFeedback').html('');
+		            $('#editAgentForm')[0].reset();
+		        });
+		        
+		        // Modal de réinitialisation de mot de passe
+		        $('#resetPasswordModal').on('show.bs.modal', function(event) {
+		            const button = $(event.relatedTarget);
+		            const agentId = button.data('id');
+		            const agentName = button.data('name');
+		            const agentEmail = button.data('email');
+		            
+		            $('#resetAgentId').val(agentId);
+		            $('#resetAgentName').text(agentName);
+		            $('#resetAgentEmail').text(agentEmail);
+		        });
+		        
+		        // Bouton générer mot de passe
+		        $('#generatePasswordBtn').on('click', function() {
+		            const password = AgentManager.generateRandomPassword();
+		            $('#newPassword').val(password);
+		            $('#newPassword').attr('type', 'text');
+		            
+		            setTimeout(() => {
+		                $('#newPassword').attr('type', 'password');
+		            }, 2000);
+		        });
+		    },
+		    
+		    // Ouvrir modal d'édition
+		    openEditModal: function(agentData) {
+		        console.log('Opening edit modal for:', agentData);
+		        
+		        // Remplir les champs du formulaire
+		        $('#editAgentId').val(agentData.id);
+		        $('#editNom').val(agentData.nom);
+		        $('#editPrenom').val(agentData.prenom);
+		        $('#editEmail').val(agentData.email);
+		        $('#editTelephone').val(agentData.telephone || '');
+		        $('#editMatricule').val(agentData.matricule || '');
+		        $('#editDepartementId').val(agentData.departementId);
+		        
+		        // Mettre à jour l'action du formulaire
+		        const newAction = `/admin-municipal/agents/update/${agentData.id}`;
+		        $('#editAgentForm').attr('action', newAction);
+		        
+		        // Ouvrir le modal
+		        const editModal = new bootstrap.Modal(document.getElementById('editAgentModal'));
+		        editModal.show();
+		    },
+		    
+		    // Vérification disponibilité email (création)
+		    checkEmailAvailability: function(email, currentId = null) {
+		        const feedback = $('#email-feedback');
+		        
+		        if (!email) {
+		            feedback.html('');
+		            return;
+		        }
+		        
+		        // Validation basique
+		        if (!this.isValidEmail(email)) {
+		            feedback.html('<i class="fas fa-exclamation-triangle text-warning"></i> Format d\'email invalide');
+		            feedback.removeClass('text-success text-danger').addClass('text-warning');
+		            return;
+		        }
+		        
+		        const params = { email: email };
+		        if (currentId) {
+		            params.id = currentId;
+		        }
+		        
+		        $.get(this.checkEmailUrl, params)
+		            .done(function(data) {
+		                if (data.available) {
+		                    feedback.html('<i class="fas fa-check-circle text-success"></i> Email disponible');
+		                    feedback.removeClass('text-danger text-warning').addClass('text-success');
+		                } else {
+		                    feedback.html('<i class="fas fa-times-circle text-danger"></i> Email déjà utilisé');
+		                    feedback.removeClass('text-success text-warning').addClass('text-danger');
+		                }
+		            })
+		            .fail(function() {
+		                feedback.html('<i class="fas fa-exclamation-triangle text-warning"></i> Erreur de vérification');
+		                feedback.removeClass('text-success text-danger').addClass('text-warning');
+		            });
+		    },
+		    
+		    // Vérification disponibilité email (modification)
+		    checkEditEmailAvailability: function(email, currentId) {
+		        const feedback = $('#editEmailFeedback');
+		        
+		        if (!email) {
+		            feedback.html('');
+		            return;
+		        }
+		        
+		        if (!this.isValidEmail(email)) {
+		            feedback.html('<i class="fas fa-exclamation-triangle text-warning"></i> Format d\'email invalide');
+		            feedback.removeClass('text-success text-danger').addClass('text-warning');
+		            return;
+		        }
+		        
+		        $.get(this.checkEmailUrl, { email: email, id: currentId })
+		            .done(function(data) {
+		                if (data.available) {
+		                    feedback.html('<i class="fas fa-check-circle text-success"></i> Email disponible');
+		                    feedback.removeClass('text-danger text-warning').addClass('text-success');
+		                } else {
+		                    feedback.html('<i class="fas fa-times-circle text-danger"></i> Email déjà utilisé');
+		                    feedback.removeClass('text-success text-warning').addClass('text-danger');
+		                }
+		            })
+		            .fail(function() {
+		                feedback.html('<i class="fas fa-exclamation-triangle text-warning"></i> Erreur de vérification');
+		                feedback.removeClass('text-success text-danger').addClass('text-warning');
+		            });
+		    },
+		    
+		    // Vérification disponibilité matricule (création)
+		    checkMatriculeAvailability: function(matricule, currentId = null) {
+		        if (!matricule || matricule.trim() === '') {
+		            $('#matricule-feedback').html('');
+		            return;
+		        }
+		        
+		        const feedback = $('#matricule-feedback');
+		        const params = { matricule: matricule };
+		        
+		        if (currentId) {
+		            params.id = currentId;
+		        }
+		        
+		        $.get(this.checkMatriculeUrl, params)
+		            .done(function(data) {
+		                if (data.available) {
+		                    feedback.html('<i class="fas fa-check-circle text-success"></i> Matricule disponible');
+		                    feedback.removeClass('text-danger text-warning').addClass('text-success');
+		                } else {
+		                    feedback.html('<i class="fas fa-times-circle text-danger"></i> Matricule déjà utilisé');
+		                    feedback.removeClass('text-success text-warning').addClass('text-danger');
+		                }
+		            })
+		            .fail(function() {
+		                feedback.html('<i class="fas fa-exclamation-triangle text-warning"></i> Erreur de vérification');
+		                feedback.removeClass('text-success text-danger').addClass('text-warning');
+		            });
+		    },
+		    
+		    // Vérification disponibilité matricule (modification)
+		    checkEditMatriculeAvailability: function(matricule, currentId) {
+		        if (!matricule || matricule.trim() === '') {
+		            $('#editMatriculeFeedback').html('');
+		            return;
+		        }
+		        
+		        const feedback = $('#editMatriculeFeedback');
+		        
+		        $.get(this.checkMatriculeUrl, { matricule: matricule, id: currentId })
+		            .done(function(data) {
+		                if (data.available) {
+		                    feedback.html('<i class="fas fa-check-circle text-success"></i> Matricule disponible');
+		                    feedback.removeClass('text-danger text-warning').addClass('text-success');
+		                } else {
+		                    feedback.html('<i class="fas fa-times-circle text-danger"></i> Matricule déjà utilisé');
+		                    feedback.removeClass('text-success text-warning').addClass('text-danger');
+		                }
+		            })
+		            .fail(function() {
+		                feedback.html('<i class="fas fa-exclamation-triangle text-warning"></i> Erreur de vérification');
+		                feedback.removeClass('text-success text-danger').addClass('text-warning');
+		            });
+		    },
+		    
+		    // Confirmer la suppression d'un agent
+		    confirmDelete: function(agentId, agentName, agentEmail, agentDepartement) {
+		        // D'abord vérifier si on peut supprimer
+		        $.get(`${this.checkCanDeleteUrl}/${agentId}`)
+		            .done(function(data) {
+		                if (data.canDelete) {
+		                    FlashMessages.confirm(
+		                        'Confirmer la suppression',
+		                        `Êtes-vous sûr de vouloir supprimer l'agent municipal "${agentName}" ?`,
+		                        'Oui, supprimer',
+		                        'Annuler'
+		                    ).then((result) => {
+		                        if (result.isConfirmed) {
+		                            AgentManager.submitDeleteForm(agentId);
+		                        }
+		                    });
+		                } else {
+		                    // Afficher les détails des incidents bloquants
+		                    let message = `L'agent <strong>${agentName}</strong> ne peut pas être supprimé.`;
+		                    
+		                    if (data.incidentsEnCours > 0) {
+		                        message += `<br><br>Il a <strong>${data.incidentsEnCours}</strong> incident(s) en cours.`;
+		                    }
+		                    
+		                    if (data.incidentsDetails && data.incidentsDetails.length > 0) {
+		                        message += '<br><br><strong>Incidents en cours :</strong><ul class="text-start">';
+		                        data.incidentsDetails.forEach(incident => {
+		                            message += `<li>${incident.titre} (${incident.statut})</li>`;
+		                        });
+		                        message += '</ul>';
+		                    }
+		                    
+		                    message += '<br>Veuillez réassigner ou clôturer ces incidents avant de supprimer l\'agent.';
+		                    
+		                    FlashMessages.warning('Impossible de supprimer', message);
+		                }
+		            })
+		            .fail(function() {
+		                FlashMessages.error(
+		                    'Erreur',
+		                    'Une erreur est survenue lors de la vérification. Veuillez réessayer.'
+		                );
+		            });
+		    },
+		    
+		    // Soumettre le formulaire de suppression
+		    submitDeleteForm: function(id) {
+		        // Créer un formulaire dynamiquement
+		        const form = document.createElement('form');
+		        form.method = 'POST';
+		        form.action = `/admin-municipal/agents/delete/${id}`;
+		        form.style.display = 'none';
+		        
+		        // Ajouter le token CSRF
+		        const csrfInput = document.createElement('input');
+		        csrfInput.type = 'hidden';
+		        csrfInput.name = '_csrf';
+		        csrfInput.value = this.csrfToken;
+		        form.appendChild(csrfInput);
+		        
+		        // Ajouter au body et soumettre
+		        document.body.appendChild(form);
+		        form.submit();
+		    },
+		    
+		    // Soumettre le formulaire de réinitialisation de mot de passe
+		    submitResetPasswordForm: function(id, newPassword) {
+		        // Créer un formulaire dynamiquement
+		        const form = document.createElement('form');
+		        form.method = 'POST';
+		        form.action = `/admin-municipal/agents/reset-password/${id}`;
+		        form.style.display = 'none';
+		        
+		        // Ajouter le token CSRF
+		        const csrfInput = document.createElement('input');
+		        csrfInput.type = 'hidden';
+		        csrfInput.name = '_csrf';
+		        csrfInput.value = this.csrfToken;
+		        form.appendChild(csrfInput);
+		        
+		        // Ajouter le nouveau mot de passe
+		        const passwordInput = document.createElement('input');
+		        passwordInput.type = 'hidden';
+		        passwordInput.name = 'newPassword';
+		        passwordInput.value = newPassword;
+		        form.appendChild(passwordInput);
+		        
+		        // Ajouter au body et soumettre
+		        document.body.appendChild(form);
+		        form.submit();
+		    },
+		    
+		    // Validation d'email
+		    isValidEmail: function(email) {
+		        const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+		        return re.test(email);
+		    },
+		    
+		    // Générer un mot de passe aléatoire
+		    generateRandomPassword: function() {
+		        const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%';
+		        let password = '';
+		        
+		        // Assurer au moins une majuscule, une minuscule, un chiffre et un caractère spécial
+		        password += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.charAt(Math.floor(Math.random() * 26));
+		        password += 'abcdefghijklmnopqrstuvwxyz'.charAt(Math.floor(Math.random() * 26));
+		        password += '0123456789'.charAt(Math.floor(Math.random() * 10));
+		        password += '!@#$%'.charAt(Math.floor(Math.random() * 5));
+		        
+		        // Ajouter les caractères restants
+		        for (let i = 4; i < 12; i++) {
+		            password += chars.charAt(Math.floor(Math.random() * chars.length));
+		        }
+		        
+		        // Mélanger le mot de passe
+		        password = password.split('').sort(() => 0.5 - Math.random()).join('');
+		        
+		        return password;
+		    },
+		    
+		    // Configuration des écouteurs d'événements
+		    setupEventListeners: function() {
+		        const self = this;
+		        
+		        // Clic sur bouton d'édition
+		        $(document).on('click', '.edit-agent-btn', function() {
+		            const agentData = {
+		                id: $(this).data('id'),
+		                nom: $(this).data('nom'),
+		                prenom: $(this).data('prenom'),
+		                email: $(this).data('email'),
+		                telephone: $(this).data('telephone'),
+		                matricule: $(this).data('matricule'),
+		                departementId: $(this).data('departement-id')
+		            };
+		            
+		            self.openEditModal(agentData);
+		        });
+		        
+		        // Clic sur bouton de suppression
+		        $(document).on('click', '.delete-agent-btn', function(e) {
+		            e.preventDefault();
+		            const agentId = $(this).data('id');
+		            const agentName = $(this).data('name');
+		            const agentEmail = $(this).data('email');
+		            const agentDepartement = $(this).data('departement');
+		            
+		            self.confirmDelete(agentId, agentName, agentEmail, agentDepartement);
+		        });
+		        
+		        // Clic sur bouton de réinitialisation de mot de passe
+		        $(document).on('click', '.reset-password-btn', function(e) {
+		            e.preventDefault();
+		            const agentId = $(this).data('id');
+		            const agentName = $(this).data('name');
+		            
+		            FlashMessages.confirm(
+		                'Réinitialiser le mot de passe',
+		                `Voulez-vous réinitialiser le mot de passe de "${agentName}" ?<br><br>
+		                Un nouveau mot de passe sera généré et envoyé par email à l'agent.`,
+		                'Oui, réinitialiser',
+		                'Annuler'
+		            ).then((result) => {
+		                if (result.isConfirmed) {
+		                    const newPassword = self.generateRandomPassword();
+		                    self.submitResetPasswordForm(agentId, newPassword);
+		                }
+		            });
+		        });
+		        
+		        // Soumission du formulaire de réinitialisation de mot de passe
+		        $('#resetPasswordForm').on('submit', function(e) {
+		            e.preventDefault();
+		            
+		            const agentId = $('#resetAgentId').val();
+		            const agentName = $('#resetAgentName').text();
+		            const newPassword = $('#newPassword').val();
+		            
+		            if (!newPassword || newPassword.length < 8) {
+		                FlashMessages.toast('error', 'Le mot de passe doit contenir au moins 8 caractères');
+		                return;
+		            }
+		            
+		            FlashMessages.confirm(
+		                'Confirmer la réinitialisation',
+		                `Le mot de passe de "${agentName}" sera réinitialisé.`,
+		                'Confirmer',
+		                'Annuler'
+		            ).then((result) => {
+		                if (result.isConfirmed) {
+		                    self.submitResetPasswordForm(agentId, newPassword);
+		                }
+		            });
+		        });
+		    },
+		    
+		    // Validation des formulaires
+		    setupFormValidation: function() {
+		        const self = this;
+		        
+		        // Validation formulaire de création
+		        $('#createAgentModal form').on('submit', function(e) {
+		            const email = $('#email').val();
+		            if (!self.isValidEmail(email)) {
+		                e.preventDefault();
+		                FlashMessages.toast('error', 'Veuillez entrer une adresse email valide');
+		                return;
+		            }
+		            
+		            const emailFeedback = $('#email-feedback');
+		            const hasEmailError = emailFeedback.text().includes('déjà utilisé') && 
+		                                emailFeedback.hasClass('text-danger');
+		            
+		            const matriculeFeedback = $('#matricule-feedback');
+		            const hasMatriculeError = matriculeFeedback.text().includes('déjà utilisé') && 
+		                                     matriculeFeedback.hasClass('text-danger');
+		            
+		            if (hasEmailError || hasMatriculeError) {
+		                e.preventDefault();
+		                FlashMessages.toast('error', 'Veuillez corriger les erreurs avant de soumettre');
+		            }
+		        });
+		        
+		        // Validation formulaire d'édition
+		        $('#editAgentForm').on('submit', function(e) {
+		            const email = $('#editEmail').val();
+		            if (!self.isValidEmail(email)) {
+		                e.preventDefault();
+		                FlashMessages.toast('error', 'Veuillez entrer une adresse email valide');
+		                return;
+		            }
+		            
+		            const emailFeedback = $('#editEmailFeedback');
+		            const hasEmailError = emailFeedback.text().includes('déjà utilisé') && 
+		                                emailFeedback.hasClass('text-danger');
+		            
+		            const matriculeFeedback = $('#editMatriculeFeedback');
+		            const hasMatriculeError = matriculeFeedback.text().includes('déjà utilisé') && 
+		                                     matriculeFeedback.hasClass('text-danger');
+		            
+		            if (hasEmailError || hasMatriculeError) {
+		                e.preventDefault();
+		                FlashMessages.toast('error', 'Veuillez corriger les erreurs avant de soumettre');
+		            }
+		        });
+		    }
+		};
+
+		// Initialisation quand le DOM est chargé
+		document.addEventListener('DOMContentLoaded', function() {
+		    AgentManager.init();
+		    
+		    // Exposer les fonctions globalement
+		    window.AgentManager = AgentManager;
+		    
+		    // Nettoyer les alertes Bootstrap après 5 secondes
+		    setTimeout(() => {
+		        const alerts = document.querySelectorAll('.alert.alert-dismissible');
+		        alerts.forEach(alert => {
+		            const closeBtn = alert.querySelector('.btn-close');
+		            if (closeBtn) {
+		                closeBtn.click();
+		            }
+		        });
+		    }, 5000);
+		});
+		
+		
+		
+    </script>
+</body>
+</html>

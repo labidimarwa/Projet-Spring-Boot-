@@ -17,12 +17,19 @@ public class AdminMunicipalite extends Utilisateur {
     @Column(unique = true, nullable = true)
     private String matricule;
     
-    @OneToOne(mappedBy = "adminMunicipalite")
+    @OneToOne(cascade = {CascadeType.PERSIST, CascadeType.MERGE, CascadeType.REFRESH})
+    @JoinColumn(name = "municipalite_admin_id", unique = true)
     private Municipalite municipaliteAdmin;
     
     
-    public AdminMunicipalite(String nom, String prenom, String email, String motDePasse) {
-        super(nom, prenom, email, motDePasse);
-    }
+    
 
+	public AdminMunicipalite(String nom, String prenom, String email, String motDePasse, String matricule,
+			Municipalite municipaliteAdmin) {
+		super(nom, prenom, email, motDePasse);
+		this.matricule = matricule;
+		this.municipaliteAdmin = municipaliteAdmin;
+	}
+    
+ 
 }

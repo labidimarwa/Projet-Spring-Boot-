@@ -1,138 +1,898 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-<head>
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head th:replace="~{layout :: head}">
     <meta charset="UTF-8">
-    <title>Gestion des Départements</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion des Départements | Super Admin</title>
+    
+    <!-- Bootstrap 5 CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <style>
+        .stat-card {
+            transition: transform 0.2s;
+            border-left: 4px solid #0d6efd;
+        }
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .badge-active {
+            background-color: #198754;
+        }
+        .badge-inactive {
+            background-color: #6c757d;
+        }
+        .department-row {
+            transition: background-color 0.2s;
+        }
+        .department-row:hover {
+            background-color: #f8f9fa;
+        }
+        .search-box {
+            max-width: 300px;
+        }
+        .quick-stats {
+            font-size: 0.85rem;
+        }
+        .action-buttons .btn {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.875rem;
+        }
+        .modal-dialog-scrollable {
+            max-height: calc(100vh - 200px);
+        }
+    </style>
 </head>
 <body>
-    <div class="container mt-4">
-        <h2>Gestion des Départements</h2>
-        
-        <!-- Messages Flash -->
-        <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show">
-            <span th:text="${successMessage}"></span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-        <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show">
-            <span th:text="${errorMessage}"></span>
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-        
-        <!-- Formulaire de création -->
-        <div class="card mb-4">
-            <div class="card-header">
-                <h5>Créer un nouveau département</h5>
+    <div class="main-container">
+        <!-- Navigation -->
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+        <div th:replace="~{fragments/appbar :: appbar}"></div>
+        <div class="main-content">
+			
+			<!-- Flash Messages Container (hidden) -->
+			<div id="flash-container" style="position: absolute; left: -9999px; top: -9999px; visibility: hidden;">
+				<span id="flash-success" th:text="${successMessage}"></span>
+				<span id="flash-error" th:text="${errorMessage}"></span>
+				<span id="flash-warning" th:text="${warningMessage}"></span>
+				<span id="flash-info" th:text="${infoMessage}"></span>
+			</div>
+			
+            <!-- En-tête avec titre et bouton -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h1 class="h3 mb-0">
+                        <i class="fas fa-building me-2"></i>Gestion des Départements
+                    </h1>
+                    <p class="text-muted mb-0">
+                        Créez et gérez les départements municipaux généraux
+                    </p>
+                </div>
+                <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createModal">
+                    <i class="fas fa-plus me-1"></i>Nouveau Département
+                </button>
             </div>
-            <div class="card-body">
-                <form th:action="@{/superAdmin/departements/create}" th:object="${departementDTO}" method="post">
-                    <div class="mb-3">
-                        <label for="nom" class="form-label">Nom du département *</label>
-                        <input type="text" class="form-control" id="nom" th:field="*{nom}" 
-                               placeholder="Entrez le nom du département">
-                        <div th:if="${#fields.hasErrors('nom')}" class="text-danger">
-                            <small th:errors="*{nom}"></small>
+
+            <!-- Cartes de statistiques -->
+            <div class="row mb-4" th:if="${dashboardStats}">
+                <div class="col-md-3">
+                    <div class="card stat-card">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="text-muted mb-1">Total Départements</h6>
+                                    <h3 class="mb-0" th:text="${dashboardStats.totalDepartements}">0</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-building fa-2x text-primary"></i>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <small class="text-success">
+                                    <i class="fas fa-user-check me-1"></i>
+                                    <span th:text="${dashboardStats.departementsAvecAgents}">0</span> actifs
+                                </small>
+                                <small class="text-muted ms-2">
+                                    <span th:text="${dashboardStats.departementsSansAgents}">0</span> inactifs
+                                </small>
+                            </div>
                         </div>
                     </div>
-                    <button type="submit" class="btn btn-primary">Créer</button>
-                </form>
-            </div>
-        </div>
-        
-        <!-- Liste des départements -->
-        <div class="card">
-            <div class="card-header">
-                <h5>Liste des départements</h5>
-            </div>
-            <div class="card-body">
-                <div th:if="${departements.empty}" class="alert alert-info">
-                    Aucun département n'a été créé pour le moment.
                 </div>
                 
-                <table th:unless="${departements.empty}" class="table table-striped">
-                    <thead>
-                        <tr>
-                            <th>ID</th>
-                            <th>Nom</th>
-                            <th>Nombre d'agents</th>
-                            <th>Nombre d'incidents</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="departement : ${departements}">
-                            <td th:text="${departement.id}"></td>
-                            <td th:text="${departement.nom}"></td>
-                            <td th:text="${departement.nombreAgents}"></td>
-                            <td th:text="${departement.nombreIncidents}"></td>
-                            <td>
-                                <a th:href="@{/superAdmin/departements/{id}(id=${departement.id})}" 
-                                   class="btn btn-info btn-sm">Détails</a>
-                                <button type="button" class="btn btn-warning btn-sm" 
-                                        data-bs-toggle="modal" 
-                                        data-bs-target="#editModal"
-                                        th:data-id="${departement.id}"
-                                        th:data-nom="${departement.nom}">
-                                    Modifier
-                                </button>
-                                <form th:action="@{/superAdmin/departements/delete/{id}(id=${departement.id})}" 
-                                      method="post" class="d-inline">
-                                    <button type="submit" class="btn btn-danger btn-sm" 
-                                            onclick="return confirm('Êtes-vous sûr de vouloir supprimer ce département?')">
-                                        Supprimer
-                                    </button>
-                                </form>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="col-md-3">
+                    <div class="card stat-card" style="border-left-color: #198754;">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="text-muted mb-1">Agents Municipaux</h6>
+                                    <h3 class="mb-0" th:text="${dashboardStats.totalAgents}">0</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-users fa-2x text-success"></i>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <small class="text-muted">
+                                    Répartis sur tous les départements
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-3">
+                    <div class="card stat-card" style="border-left-color: #fd7e14;">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="text-muted mb-1">Incidents Assignés</h6>
+                                    <h3 class="mb-0" th:text="${dashboardStats.totalIncidents}">0</h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-exclamation-triangle fa-2x text-warning"></i>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <small class="text-muted">
+                                    Gérés par les départements
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-3">
+                    <div class="card stat-card" style="border-left-color: #6f42c1;">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="text-muted mb-1">Taux d'Activité</h6>
+                                    <h3 class="mb-0">
+                                        <span th:if="${dashboardStats.totalDepartements > 0}"
+                                              th:text="${#numbers.formatDecimal((dashboardStats.departementsAvecAgents / dashboardStats.totalDepartements) * 100, 1, 1)}">
+                                            0
+                                        </span>
+                                        <span th:if="${dashboardStats.totalDepartements == 0}">0</span>%
+                                    </h3>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-chart-line fa-2x text-purple"></i>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <small class="text-muted">
+                                    Départements avec agents
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Barre de recherche et filtres -->
+            <div class="card mb-4">
+                <div class="card-body py-2">
+                    <div class="row align-items-center">
+                        <div class="col-md-8">
+                            <div class="input-group search-box">
+                                <span class="input-group-text">
+                                    <i class="fas fa-search"></i>
+                                </span>
+                                <input type="text" class="form-control" id="searchInput" 
+                                       placeholder="Rechercher un département...">
+                            </div>
+                        </div>
+                        <div class="col-md-4 text-end">
+                            <div class="btn-group" role="group">
+                                <a th:href="@{/superAdmin/departements}" 
+                                   class="btn btn-outline-secondary"
+                                   th:classappend="${actifsOnly == null or !actifsOnly} ? 'active' : ''">
+                                    Tous
+                                </a>
+                                <a th:href="@{/superAdmin/departements/actifs}" 
+                                   class="btn btn-outline-secondary"
+                                   th:classappend="${actifsOnly} ? 'active' : ''">
+                                    Actifs seulement
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tableau des départements -->
+            <div class="card">
+                <div class="card-header card-header-custom">
+                    <h5 class="mb-0">
+                        <i class="fas fa-list me-2"></i>Liste des Départements
+                        <small class="text-muted ms-2" th:text="'(' + ${departements.size()} + ')'"></small>
+                    </h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th width="30%">Nom du Département</th>
+                                    <th width="15%">Statut</th>
+                                    <th width="15%">Agents</th>
+                                    <th width="15%">Incidents</th>
+                             
+                                    <th width="10%" class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="departmentsTable">
+                                <tr th:each="dept : ${departements}" 
+                                    class="department-row">
+                                    <td>
+                                        <strong th:text="${dept.nom}"></strong>
+                                        <div class="quick-stats text-muted">
+                                    
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <span th:if="${dept.actif}" 
+                                              class="badge badge-active bg-success">
+                                            <i class="fas fa-check-circle me-1"></i>Actif
+                                        </span>
+                                        <span th:unless="${dept.actif}" 
+                                              class="badge badge-inactive bg-secondary">
+                                            <i class="fas fa-clock me-1"></i>Inactif
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <i class="fas fa-user me-2 text-primary"></i>
+                                            <span th:text="${dept.nombreAgents}">0</span>
+                                            <small class="text-muted ms-1">agent(s)</small>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="d-flex align-items-center">
+                                            <i class="fas fa-exclamation-circle me-2 text-warning"></i>
+                                            <span th:text="${dept.nombreIncidents}">0</span>
+                                            <small class="text-muted ms-1">incident(s)</small>
+                                        </div>
+                                    </td>
+                               
+                                    <td class="text-end action-buttons">
+                                        <!-- Bouton Modifier -->
+                                        <button type="button" 
+                                                class="btn btn-sm btn-outline-secondary edit-btn"
+                                                th:data-id="${dept.id}"
+                                                th:data-nom="${dept.nom}"
+                                                th:data-agents="${dept.nombreAgents}"
+                                                th:data-incidents="${dept.nombreIncidents}"
+                                                title="Modifier">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        
+                                        <!-- Formulaire de suppression -->
+                                        <form th:action="@{/superAdmin/departements/delete/{id}(id=${dept.id})}" 
+                                              method="post" 
+                                              class="d-inline"
+                                              th:id="'delete-form-' + ${dept.id}">
+                                            <button type="button" 
+                                                    class="btn btn-sm btn-outline-danger delete-btn"
+                                                    th:data-id="${dept.id}"
+                                                    th:data-nom="${dept.nom}"
+                                                    th:data-agents="${dept.nombreAgents}"
+                                                    th:data-incidents="${dept.nombreIncidents}"
+                                                    title="Supprimer">
+                                                <i class="fas fa-trash"></i>
+                                            </button>
+                                        </form>
+                                    </td>
+                                </tr>
+                                
+                                <!-- Message si aucun département -->
+                                <tr th:if="${departements.empty}">
+                                    <td colspan="6" class="text-center py-5 text-muted">
+                                        <i class="fas fa-building fa-3x mb-3"></i>
+                                        <h5>Aucun département créé</h5>
+                                        <p class="mb-0">Commencez par créer votre premier département</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="card-footer text-muted py-2">
+                    <small>
+                        <i class="fas fa-info-circle me-1"></i>
+                        Les départements sont généraux et disponibles dans toutes les municipalités
+                    </small>
+                </div>
             </div>
         </div>
-        
-        <!-- Modal de modification -->
-        <div class="modal fade" id="editModal" tabindex="-1">
+
+        <!-- Modal de création -->
+        <div class="modal fade" id="createModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog">
                 <div class="modal-content">
-                    <form th:action="@{/superAdmin/departements/update/{id}}" method="post" id="editForm">
-                        <div class="modal-header">
-                            <h5 class="modal-title">Modifier le département</h5>
-                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                        </div>
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="fas fa-plus-circle me-2"></i>Nouveau Département
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <form th:action="@{/superAdmin/departements/create}" method="post" id="createForm">
                         <div class="modal-body">
-                            <input type="hidden" name="id" id="editId">
                             <div class="mb-3">
-                                <label for="editNom" class="form-label">Nom</label>
-                                <input type="text" class="form-control" id="editNom" name="nom" required>
+                                <label for="nom" class="form-label">
+                                    Nom du département <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" 
+                                       class="form-control" 
+                                       id="nom"
+                                       name="nom"
+                                       required
+                                       maxlength="100"
+                                       placeholder="Ex: Voirie, Éclairage Public, Déchets, Eau..."
+                                       oninput="checkNameAvailability(this.value)">
+                                <div class="form-text">
+                                    Le nom doit être unique et descriptif. Minimum 2 caractères.
+                                </div>
+                                <div id="nameFeedback" class="mt-2"></div>
+                            </div>
+                            
+                            <div class="alert alert-info">
+                                <div class="d-flex">
+                                    <i class="fas fa-info-circle me-2 mt-1"></i>
+                                    <div>
+                                        <small>
+                                            <strong>Information :</strong> Ce département sera automatiquement 
+                                            disponible dans toutes les municipalités existantes et futures.
+                                        </small>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                         <div class="modal-footer">
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
-                            <button type="submit" class="btn btn-primary">Enregistrer</button>
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                <i class="fas fa-times me-1"></i>Annuler
+                            </button>
+                            <button type="submit" class="btn btn-primary" id="submitBtn" disabled>
+                                <i class="fas fa-save me-1"></i>Créer le département
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal de modification -->
+        <div class="modal fade" id="editModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">
+                            <i class="fas fa-edit me-2"></i>Modifier le Département
+                        </h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <form id="editForm" method="post" th:action="@{/superAdmin/departements/update/{id}(id=0)}">
+                        <div class="modal-body">
+                            <input type="hidden" id="editId" name="id">
+                            
+                            <div class="mb-3">
+                                <label for="editNom" class="form-label">
+                                    Nom du département <span class="text-danger">*</span>
+                                </label>
+                                <input type="text" 
+                                       class="form-control" 
+                                       id="editNom"
+                                       name="nom"
+                                       required
+                                       maxlength="100"
+                                       oninput="checkEditNameAvailability(this.value)">
+                                <div class="form-text">
+                                    La modification du nom sera répercutée dans toutes les municipalités.
+                                </div>
+                                <div id="editNameFeedback" class="mt-2"></div>
+                            </div>
+                            
+                            <div class="alert alert-warning">
+                                <div class="d-flex">
+                                    <i class="fas fa-exclamation-triangle me-2 mt-1"></i>
+                                    <div>
+                                        <small>
+                                            <strong>Attention :</strong> La modification du nom affectera 
+                                            tous les agents et incidents liés à ce département.
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Informations sur le département -->
+                            <div class="alert alert-info">
+                                <div class="d-flex">
+                                    <i class="fas fa-info-circle me-2 mt-1"></i>
+                                    <div>
+                                        <small>
+                                            <strong>Statistiques actuelles :</strong>
+                                            <div id="currentStats">
+                                                <!-- Rempli par JavaScript -->
+                                            </div>
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                <i class="fas fa-times me-1"></i>Annuler
+                            </button>
+                            <button type="submit" class="btn btn-primary" id="editSubmitBtn">
+                                <i class="fas fa-save me-1"></i>Enregistrer les modifications
+                            </button>
                         </div>
                     </form>
                 </div>
             </div>
         </div>
     </div>
-    
+
+    <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <!-- Inclure votre fichier JS commun -->
+    <script th:src="@{/js/flash-messages.js}"></script>
+    
+    <!-- Script spécifique à la page -->
     <script>
-        // Script pour le modal d'édition
+        // Déclaration des variables et fonctions globales pour cette page
+        const DepartementManager = {
+            // Initialisation
+            init: function() {
+                this.setupSearch();
+                this.setupEventDelegation();
+                this.setupModalEvents();
+                this.setupFormValidation();
+                console.log('DepartementManager initialized');
+            },
+            
+            // Recherche en temps réel
+            setupSearch: function() {
+                const searchInput = document.getElementById('searchInput');
+                if (searchInput) {
+                    searchInput.addEventListener('input', function(e) {
+                        const searchTerm = e.target.value.toLowerCase();
+                        const rows = document.querySelectorAll('#departmentsTable tr.department-row');
+                        
+                        rows.forEach(row => {
+                            const departmentName = row.cells[0].querySelector('strong').textContent.toLowerCase();
+                            if (departmentName.includes(searchTerm)) {
+                                row.style.display = '';
+                            } else {
+                                row.style.display = 'none';
+                            }
+                        });
+                    });
+                    
+                    // Prévenir la soumission du formulaire de recherche
+                    searchInput.addEventListener('keypress', function(e) {
+                        if (e.key === 'Enter') {
+                            e.preventDefault();
+                        }
+                    });
+                }
+            },
+            
+            // Vérification disponibilité nom (création)
+            checkNameAvailability: function(nom) {
+                const submitBtn = document.getElementById('submitBtn');
+                const feedback = document.getElementById('nameFeedback');
+                
+                if (nom.length < 2) {
+                    submitBtn.disabled = true;
+                    feedback.innerHTML = `
+                        <div class="alert alert-warning py-2 mb-0">
+                            <i class="fas fa-exclamation-triangle me-1"></i>
+                            Minimum 2 caractères requis
+                        </div>
+                    `;
+                    return;
+                }
+                
+                fetch(`/superAdmin/departements/check-name?nom=${encodeURIComponent(nom)}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.available) {
+                            submitBtn.disabled = false;
+                            feedback.innerHTML = `
+                                <div class="alert alert-success py-2 mb-0">
+                                    <i class="fas fa-check-circle me-1"></i>
+                                    Ce nom est disponible
+                                </div>
+                            `;
+                        } else {
+                            submitBtn.disabled = true;
+                            feedback.innerHTML = `
+                                <div class="alert alert-danger py-2 mb-0">
+                                    <i class="fas fa-times-circle me-1"></i>
+                                    Ce nom est déjà utilisé
+                                </div>
+                            `;
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        submitBtn.disabled = false;
+                    });
+            },
+            
+            // Vérification disponibilité nom (modification)
+            checkEditNameAvailability: function(nom) {
+                const id = document.getElementById('editId').value;
+                const submitBtn = document.getElementById('editSubmitBtn');
+                const feedback = document.getElementById('editNameFeedback');
+                
+                if (nom.length < 2) {
+                    submitBtn.disabled = true;
+                    feedback.innerHTML = `
+                        <div class="alert alert-warning py-2 mb-0">
+                            <i class="fas fa-exclamation-triangle me-1"></i>
+                            Minimum 2 caractères requis
+                        </div>
+                    `;
+                    return;
+                }
+                
+                fetch(`/superAdmin/departements/check-name?nom=${encodeURIComponent(nom)}&id=${id}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.available) {
+                            submitBtn.disabled = false;
+                            feedback.innerHTML = `
+                                <div class="alert alert-success py-2 mb-0">
+                                    <i class="fas fa-check-circle me-1"></i>
+                                    Ce nom est disponible
+                                </div>
+                            `;
+                        } else {
+                            submitBtn.disabled = true;
+                            feedback.innerHTML = `
+                                <div class="alert alert-danger py-2 mb-0">
+                                    <i class="fas fa-times-circle me-1"></i>
+                                    Ce nom est déjà utilisé
+                                </div>
+                            `;
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        submitBtn.disabled = false;
+                    });
+            },
+            
+            // Ouvrir modal de modification
+            openEditModal: function(id, nom, agents, incidents) {
+                console.log('Opening edit modal for:', {id, nom, agents, incidents});
+                
+                // 1. Remplir les champs du formulaire
+                document.getElementById('editId').value = id;
+                document.getElementById('editNom').value = nom;
+                
+                // 2. Mettre à jour l'action du formulaire avec token CSRF
+                const editForm = document.getElementById('editForm');
+                const currentAction = editForm.action;
+                
+                // Extraire le token CSRF de l'URL générée par Thymeleaf
+                let csrfToken = '';
+                if (currentAction.includes('_csrf=')) {
+                    csrfToken = currentAction.split('_csrf=')[1];
+                }
+                
+                // Construire la nouvelle URL avec le bon ID et le même token CSRF
+                const newAction = `/superAdmin/departements/update/${id}${csrfToken ? '?_csrf=' + csrfToken : ''}`;
+                editForm.action = newAction;
+                
+                // 3. Afficher les statistiques actuelles
+                const statsDiv = document.getElementById('currentStats');
+                if (statsDiv) {
+                    statsDiv.innerHTML = `
+                        <div class="mt-1">
+                            • <span class="text-primary">${agents} agent(s)</span> assigné(s)<br>
+                            • <span class="text-warning">${incidents} incident(s)</span> associé(s)
+                        </div>
+                    `;
+                }
+                
+                // 4. Réinitialiser le feedback
+                const feedbackDiv = document.getElementById('editNameFeedback');
+                if (feedbackDiv) {
+                    feedbackDiv.innerHTML = '';
+                }
+                
+                // 5. Activer le bouton de soumission
+                const submitBtn = document.getElementById('editSubmitBtn');
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                }
+                
+                // 6. Vérifier immédiatement la disponibilité du nom actuel
+                this.checkEditNameAvailability(nom);
+                
+                // 7. Ouvrir le modal
+                const editModalElement = document.getElementById('editModal');
+                if (editModalElement) {
+                    const editModal = new bootstrap.Modal(editModalElement);
+                    editModal.show();
+                }
+            },
+            
+            // Confirmer suppression - VERSION CORRIGÉE
+            confirmDelete: function(id, nom, agents, incidents) {
+                console.log('Confirm delete for:', {id, nom, agents, incidents});
+                
+                // Vérifier d'abord si on peut supprimer
+                fetch(`/superAdmin/departements/can-delete/${id}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        console.log('Can delete response:', data);
+                        
+                        if (data.error) {
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Erreur',
+                                text: data.error,
+                                confirmButtonText: 'OK'
+                            });
+                            return;
+                        }
+                        
+                        if (!data.canDelete) {
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'Suppression impossible',
+                                html: `
+                                    <div class="text-start">
+                                        <p>Le département <strong>"${data.nom}"</strong> ne peut pas être supprimé car :</p>
+                                        <ul class="mb-3">
+                                            ${data.agents > 0 ? `<li><i class="fas fa-user text-danger"></i> <strong>${data.agents} agent(s)</strong> y sont assignés</li>` : ''}
+                                            ${data.incidents > 0 ? `<li><i class="fas fa-exclamation-triangle text-warning"></i> <strong>${data.incidents} incident(s)</strong> y sont liés</li>` : ''}
+                                        </ul>
+                                        <p class="text-muted">Vous devez d'abord réaffecter ou supprimer ces éléments.</p>
+                                    </div>
+                                `,
+                                confirmButtonText: 'Compris'
+                            });
+                        } else {
+                            Swal.fire({
+                                icon: 'question',
+                                title: 'Confirmer la suppression',
+                                html: `
+                                    <div class="text-start">
+                                        <p>Êtes-vous sûr de vouloir supprimer le département :</p>
+                                        <div class="alert alert-danger py-2 mb-3">
+                                            <i class="fas fa-building me-2"></i>
+                                            <strong>${data.nom}</strong>
+                                        </div>
+                                        <p class="text-muted"><small>Cette action est irréversible.</small></p>
+                                    </div>
+                                `,
+                                showCancelButton: true,
+                                confirmButtonText: 'Oui, supprimer',
+                                cancelButtonText: 'Annuler',
+                                confirmButtonColor: '#dc3545'
+                            }).then((result) => {
+                                if (result.isConfirmed) {
+                                    // CORRECTION : Soumettre le formulaire au lieu de rediriger
+                                    this.submitDeleteForm(id);
+                                }
+                            });
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error:', error);
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Erreur réseau',
+                            text: 'Impossible de contacter le serveur',
+                            confirmButtonText: 'OK'
+                        });
+                    });
+            },
+            
+            // Soumettre le formulaire de suppression
+            submitDeleteForm: function(id) {
+                console.log('Submitting delete form for ID:', id);
+                
+                // Trouver le formulaire correspondant
+                const form = document.getElementById(`delete-form-${id}`);
+                
+                if (form) {
+                    console.log('Form found, submitting...');
+                    form.submit();
+                } else {
+                    console.error('Form not found for ID:', id);
+                    
+                    // Fallback : créer un formulaire dynamiquement
+                    this.createAndSubmitForm(id);
+                }
+            },
+            
+            // Créer et soumettre un formulaire dynamiquement
+            createAndSubmitForm: function(id) {
+                console.log('Creating dynamic form for ID:', id);
+                
+                // Créer un formulaire
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = `/superAdmin/departements/delete/${id}`;
+                form.style.display = 'none';
+                
+                // Récupérer le token CSRF depuis la page
+                const csrfToken = this.getCsrfToken();
+                if (csrfToken) {
+                    const csrfInput = document.createElement('input');
+                    csrfInput.type = 'hidden';
+                    csrfInput.name = '_csrf';
+                    csrfInput.value = csrfToken;
+                    form.appendChild(csrfInput);
+                }
+                
+                // Ajouter au body et soumettre
+                document.body.appendChild(form);
+                form.submit();
+            },
+            
+            // Récupérer le token CSRF
+            getCsrfToken: function() {
+                // Essayer différentes façons de récupérer le token
+                const metaToken = document.querySelector('meta[name="_csrf"]')?.content;
+                if (metaToken) {
+                    console.log('CSRF token found in meta tag');
+                    return metaToken;
+                }
+                
+                const inputToken = document.querySelector('input[name="_csrf"]')?.value;
+                if (inputToken) {
+                    console.log('CSRF token found in input');
+                    return inputToken;
+                }
+                
+                // Chercher dans les formulaires existants
+                const forms = document.querySelectorAll('form');
+                for (let form of forms) {
+                    const tokenInput = form.querySelector('input[name="_csrf"]');
+                    if (tokenInput && tokenInput.value) {
+                        console.log('CSRF token found in form');
+                        return tokenInput.value;
+                    }
+                }
+                
+                console.warn('CSRF token not found');
+                return null;
+            },
+            
+            // Délégation d'événements
+            setupEventDelegation: function() {
+                document.addEventListener('click', (e) => {
+                    // Boutons d'édition
+                    if (e.target.closest('.edit-btn')) {
+                        e.preventDefault();
+                        const btn = e.target.closest('.edit-btn');
+                        
+                        const id = btn.getAttribute('data-id');
+                        const nom = btn.getAttribute('data-nom');
+                        const agents = btn.getAttribute('data-agents') || '0';
+                        const incidents = btn.getAttribute('data-incidents') || '0';
+                        
+                        if (id && nom) {
+                            this.openEditModal(id, nom, agents, incidents);
+                        } else {
+                            console.error('Missing data attributes on edit button');
+                            Swal.fire({
+                                icon: 'error',
+                                title: 'Erreur',
+                                text: 'Données manquantes pour la modification',
+                                confirmButtonText: 'OK'
+                            });
+                        }
+                    }
+                    
+                    // Boutons de suppression
+                    if (e.target.closest('.delete-btn')) {
+                        e.preventDefault();
+                        const btn = e.target.closest('.delete-btn');
+                        
+                        const id = btn.getAttribute('data-id');
+                        const nom = btn.getAttribute('data-nom');
+                        const agents = btn.getAttribute('data-agents') || '0';
+                        const incidents = btn.getAttribute('data-incidents') || '0';
+                        
+                        if (id && nom) {
+                            this.confirmDelete(id, nom, agents, incidents);
+                        }
+                    }
+                });
+            },
+            
+            // Configuration des événements des modals
+            setupModalEvents: function() {
+                // Modal de création
+                const createModal = document.getElementById('createModal');
+                if (createModal) {
+                    createModal.addEventListener('show.bs.modal', () => {
+                        document.getElementById('nameFeedback').innerHTML = '';
+                        document.getElementById('submitBtn').disabled = true;
+                    });
+                }
+                
+                // Modal d'édition
+                const editModal = document.getElementById('editModal');
+                if (editModal) {
+                    editModal.addEventListener('hidden.bs.modal', () => {
+                        document.getElementById('editNameFeedback').innerHTML = '';
+                        document.getElementById('editSubmitBtn').disabled = false;
+                        
+                        // Réinitialiser l'action du formulaire
+                        const editForm = document.getElementById('editForm');
+                        editForm.action = editForm.getAttribute('data-default-action') || 
+                                         '/superAdmin/departements/update/0';
+                    });
+                    
+                    editModal.addEventListener('show.bs.modal', () => {
+                        const editForm = document.getElementById('editForm');
+                        editForm.setAttribute('data-default-action', editForm.action);
+                    });
+                }
+            },
+            
+            // Validation des formulaires
+            setupFormValidation: function() {
+                // Validation formulaire d'édition
+                const editForm = document.getElementById('editForm');
+                if (editForm) {
+                    editForm.addEventListener('submit', (e) => {
+                        const submitBtn = document.getElementById('editSubmitBtn');
+                        if (submitBtn && submitBtn.disabled) {
+                            e.preventDefault();
+                            Swal.fire({
+                                icon: 'warning',
+                                title: 'Nom invalide',
+                                text: 'Veuillez corriger le nom du département avant de soumettre.',
+                                confirmButtonText: 'OK'
+                            });
+                        }
+                    });
+                }
+            }
+        };
+        
+        // Initialisation quand le DOM est chargé
         document.addEventListener('DOMContentLoaded', function() {
-            var editModal = document.getElementById('editModal');
-            editModal.addEventListener('show.bs.modal', function (event) {
-                var button = event.relatedTarget;
-                var id = button.getAttribute('data-id');
-                var nom = button.getAttribute('data-nom');
-                
-                var modal = this;
-                modal.querySelector('#editId').value = id;
-                modal.querySelector('#editNom').value = nom;
-                
-                // Mettre à jour l'action du formulaire
-                var form = modal.querySelector('#editForm');
-                form.action = '/superAdmin/departements/update/' + id;
-            });
+            // Initialiser le gestionnaire de départements
+            DepartementManager.init();
+            
+            // Ajouter les fonctions globales pour les appels inline
+            window.checkNameAvailability = function(nom) {
+                DepartementManager.checkNameAvailability(nom);
+            };
+            
+            window.checkEditNameAvailability = function(nom) {
+                DepartementManager.checkEditNameAvailability(nom);
+            };
+            
+            // Nettoyer les alertes Bootstrap après 5 secondes
+            setTimeout(() => {
+                const alerts = document.querySelectorAll('.alert.alert-dismissible');
+                alerts.forEach(alert => {
+                    const closeBtn = alert.querySelector('.btn-close');
+                    if (closeBtn) {
+                        closeBtn.click();
+                    }
+                });
+            }, 5000);
         });
     </script>
 </body>

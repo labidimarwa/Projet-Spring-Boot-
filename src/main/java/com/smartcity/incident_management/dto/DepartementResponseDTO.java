@@ -9,10 +9,11 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class DepartementResponseDTO {
+    
     private String id;
     private String nom;
     private int nombreAgents;
     private int nombreIncidents;
-    private LocalDateTime dateCreation;
-    private LocalDateTime dateModification;
+    private int municipalitesCouvertes;
+    private boolean actif;
 }

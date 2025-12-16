@@ -21,11 +21,13 @@
                     <i class="menu-icon fas fa-sitemap"></i>
                     <span class="menu-text">Départements</span>
                 </a>
-
-                <a th:href="@{/admin/users}" class="menu-item">
-                    <i class="menu-icon fas fa-users"></i>
-                    <span class="menu-text">Utilisateurs</span>
-                </a>
+		
+				    <a th:href="@{/superAdmin/admins-municipaux}" class="menu-item">
+				        <i class="fas fa-user-tie me-2"></i>
+						<span class="menu-text"> Admins Municipaux</span>
+				       
+				    </a>
+			
 				
 				<a th:href="@{/superAdmin/municipalites}" class="menu-item active">
 				    <i class="menu-icon fas fa-city"></i>
@@ -60,6 +62,31 @@
                     <span class="menu-text">Carte des Incidents</span>
                 </a>
             </div>
+			
+			
+			
+
+
+			    <!-- Menu Admin Municipal -->
+			    <div sec:authorize="hasRole('ADMIN_MUNICIPAL')">
+			        <a th:href="@{/admin-municipal/dashboard}" class="menu-item">
+			            <i class="menu-icon fas fa-tachometer-alt"></i>
+			            <span class="menu-text">Dashboard Admin</span>
+			        </a>
+			        
+			        <a href="#" class="menu-item">
+			            <i class="menu-icon fas fa-tasks"></i>
+			            <span class="menu-text">Incidents</span>
+			        </a>
+			        
+				    <a th:href="@{/admin-municipal/agents}" class="menu-item">
+			            <i class="menu-icon fas fa-map-marker-alt"></i>
+			            <span class="menu-text">Agents</span>
+			        </a>
+			    </div>
+			
+			
+			
 
             <!-- Menu Citoyen -->
             <div sec:authorize="hasRole('CITOYEN')">

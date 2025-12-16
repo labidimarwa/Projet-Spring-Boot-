@@ -5,6 +5,7 @@ package com.smartcity.incident_management.services;
 import com.smartcity.incident_management.entities.AdminMunicipalite;
 import com.smartcity.incident_management.entities.AgentMunicipalite;
 import com.smartcity.incident_management.entities.Citoyen;
+import com.smartcity.incident_management.entities.SuperAdmin;
 import com.smartcity.incident_management.entities.Utilisateur;
 import com.smartcity.incident_management.enums.TypeUtilisateur;
 import com.smartcity.incident_management.repository.UtilisateurRepository;
@@ -45,12 +46,17 @@ public class UtilisateurService {
 
 
     // Créer un administrateur
-    public Utilisateur creerAdministrateur(String nom, String prenom, String email, String motDePasse, String telephone) {
+   /* public Utilisateur creerAdministrateur(String nom, String prenom, String email, String motDePasse, String telephone) {
     	AdminMunicipalite admin = new AdminMunicipalite(nom, prenom, email, motDePasse);
         admin.setTelephone(telephone);
         return creerUtilisateur(admin);
-    }
+    }*/
 
+    public Utilisateur creerSuperAdministrateur(String nom, String prenom, String email, String motDePasse, String telephone, String matricule) {
+    	SuperAdmin admin = new SuperAdmin(nom, prenom, email, motDePasse, matricule);
+        admin.setTelephone(telephone);
+        return creerUtilisateur(admin);
+    }
 
 
     // Mettre à jour
@@ -114,8 +120,8 @@ public class UtilisateurService {
 
 
     // Méthode utilitaire pour créer un admin rapidement
-    public void initialiserAdminParDefaut() {
-        String emailAdmin = "admin@ville-intelligente.com";
+   public void initialiserAdminParDefaut() {
+      /*  String emailAdmin = "admin@ville-intelligente.com";
         if (!emailExiste(emailAdmin)) {
             creerAdministrateur(
                 "Administrateur", 
@@ -126,6 +132,22 @@ public class UtilisateurService {
             );
             System.out.println("🔄 Compte administrateur initialisé");
         }
+        */
+        
+        
+        String emailSuperAdmin = "superAdmin@ville-intelligente.com";
+        if (!emailExiste(emailSuperAdmin)) {
+            creerSuperAdministrateur(
+                "Administrateur", 
+                "System", 
+                emailSuperAdmin, 
+                "admin123", 
+                "99999999", 
+                "5555555555"
+            );
+            System.out.println("🔄 Compte Super administrateur initialisé");
+        }
+        
     }
     
     

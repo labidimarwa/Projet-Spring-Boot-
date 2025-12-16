@@ -34,13 +34,18 @@ public class Municipalite {
     @OneToOne(mappedBy = "municipalite", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private DetailMunicipalite detailMunicipalite;
     
-    @OneToOne(cascade = {CascadeType.PERSIST, CascadeType.MERGE})
-    @JoinColumn(name = "admin_municipalite_id", unique = true)
+    @OneToOne(mappedBy = "municipaliteAdmin", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     private AdminMunicipalite adminMunicipalite;
     
     @ManyToOne
     @JoinColumn(name = "governat_id", nullable = false)
     private Gouvernorat gouvernorat;
+    
+    
+    
+    @OneToMany(mappedBy = "municipalite", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<AgentMunicipalite> agents = new ArrayList<>();
+    
     
     @OneToMany(mappedBy = "municipaliteResidence", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Utilisateur> utilisateurs = new ArrayList<>();

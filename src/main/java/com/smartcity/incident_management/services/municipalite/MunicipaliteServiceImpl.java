@@ -362,4 +362,26 @@ public class MunicipaliteServiceImpl implements MunicipaliteService {
         
         return dto;
     }
+    
+    
+    @Override
+    public List<MunicipaliteResponseDTO> getMunicipalitesSansAdmin() {
+        List<Municipalite> municipalites = municipaliteRepository.findByAdminMunicipaliteIsNull();
+        return municipalites.stream()
+                .map(this::convertToResponseDTO)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public List<MunicipaliteResponseDTO> getMunicipalitesAvecAdmin() {
+        List<Municipalite> municipalites = municipaliteRepository.findByAdminMunicipaliteIsNotNull();
+        return municipalites.stream()
+                .map(this::convertToResponseDTO)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public long countMunicipalitesWithAdmin() {
+        return municipaliteRepository.countByAdminMunicipaliteIsNotNull();
+    }
 }

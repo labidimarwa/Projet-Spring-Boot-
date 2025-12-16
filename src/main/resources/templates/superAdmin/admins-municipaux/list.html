@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestion des Administrateurs Municipaux</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .stats-card {
+            transition: transform 0.3s;
+        }
+        .stats-card:hover {
+            transform: translateY(-5px);
+        }
+        .admin-card {
+            border-left: 4px solid #0d6efd;
+        }
+        .municipalite-without-admin {
+            border-left: 4px solid #dc3545;
+        }
+        .modal-lg-custom {
+            max-width: 800px;
+        }
+        .action-buttons .btn {
+            padding: 0.25rem 0.5rem;
+            font-size: 0.875rem;
+        }
+    </style>
+</head>
+<body>
+    <!-- Header -->
+    <div class="main-container">
+        <!-- Navigation -->
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+        <div th:replace="~{fragments/appbar :: appbar}"></div>
+        
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Flash Messages Container (hidden) -->
+            <div id="flash-container" style="position: absolute; left: -9999px; top: -9999px; visibility: hidden;">
+                <span id="flash-success" th:text="${successMessage}"></span>
+                <span id="flash-error" th:text="${errorMessage}"></span>
+                <span id="flash-warning" th:text="${warningMessage}"></span>
+                <span id="flash-info" th:text="${infoMessage}"></span>
+            </div>
+
+            <!-- Main Content Header -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h1 class="h2">
+                        <i class="fas fa-user-tie me-2"></i>Administrateurs Municipaux
+                    </h1>
+                    <p class="text-muted mb-0">
+                        Gérez les administrateurs municipaux de votre système
+                    </p>
+                </div>
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createAdminModal">
+                    <i class="fas fa-plus me-1"></i>Nouvel Administrateur
+                </button>
+            </div>
+            
+            <!-- Dashboard Stats -->
+            <div class="row mb-4">
+                <div class="col-md-3">
+                    <div class="card stats-card bg-primary text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title">Total Admins</h6>
+                                    <h2 th:text="${dashboardStats.totalAdmins}" class="mb-0">0</h2>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-user-tie fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card stats-card bg-success text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title">Municipalités avec Admin</h6>
+                                    <h2 th:text="${dashboardStats.municipalitesAvecAdmin}" class="mb-0">0</h2>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-check-circle fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card stats-card bg-warning text-white">
+                        <div class="card-body ">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title">Municipalités sans Admin</h6>
+                                    <h2 th:text="${dashboardStats.municipalitesSansAdmin}" class="mb-0">0</h2>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-exclamation-circle fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-3">
+                    <div class="card stats-card bg-info text-white">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <h6 class="card-title">Taux de couverture</h6>
+                                    <h2 th:text="${#numbers.formatDecimal(dashboardStats.pourcentageMunicipalitesAvecAdmin, 1, 2)} + ' %'" class="mb-0">0%</h2>
+                                </div>
+                                <div class="align-self-center">
+                                    <i class="fas fa-chart-pie fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- List of Admins -->
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">
+                        <i class="fas fa-list me-2"></i>Liste des Administrateurs Municipaux
+                        <small class="text-muted ms-2" th:text="'(' + ${admins.size()} + ')'"></small>
+                    </h5>
+                </div>
+                <div class="card-body p-0">
+                    <div class="table-responsive">
+                        <table class="table table-hover mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Nom & Prénom</th>
+                                    <th>Email</th>
+                                    <th>Téléphone</th>
+                                    <th>Matricule</th>
+                                    <th>Municipalité</th>
+                                    <th>Résidence</th>
+                                    <th class="text-end">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminsTable">
+                                <tr th:each="admin : ${admins}" class="admin-card">
+                                    <td>
+                                        <strong th:text="${admin.prenom + ' ' + admin.nom}"></strong>
+                                    </td>
+                                    <td th:text="${admin.email}"></td>
+                                    <td th:text="${admin.telephone ?: 'Non renseigné'}"></td>
+                                    <td th:text="${admin.matricule ?: 'Non renseigné'}"></td>
+                                    <td>
+                                        <span th:if="${admin.municipaliteAdmin}" 
+                                              class="badge bg-primary">
+                                              <i class="fas fa-city me-1"></i>
+                                              <span th:text="${admin.municipaliteAdmin.nom}"></span>
+                                        </span>
+                                        <span th:unless="${admin.municipaliteAdmin}"
+                                              class="badge bg-warning">Non assigné</span>
+                                    </td>
+                                    <td>
+                                        <span th:text="${admin.municipaliteResidence.nom}"></span>
+                                    </td>
+                                    <td class="text-end action-buttons">
+                                        <!-- Bouton Modifier -->
+                                        <button type="button" 
+                                                class="btn btn-sm btn-outline-warning edit-admin-btn"
+                                                th:data-id="${admin.id}"
+                                                th:data-nom="${admin.nom}"
+                                                th:data-prenom="${admin.prenom}"
+                                                th:data-email="${admin.email}"
+                                                th:data-telephone="${admin.telephone}"
+                                                th:data-matricule="${admin.matricule}"
+                                                th:data-municipalite-id="${admin.municipaliteAdmin?.id}"
+                                                th:data-municipalite-residence-id="${admin.municipaliteResidence?.id}"
+                                                title="Modifier">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        
+                                        <!-- Bouton Supprimer -->
+                                        <button type="button" 
+                                                class="btn btn-sm btn-outline-danger delete-admin-btn"
+                                                th:data-id="${admin.id}"
+                                                th:data-name="${admin.prenom + ' ' + admin.nom}"
+                                                th:data-email="${admin.email}"
+                                                th:data-municipalite="${admin.municipaliteAdmin?.nom}"
+                                                title="Supprimer">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                <tr th:if="${#lists.isEmpty(admins)}">
+                                    <td colspan="7" class="text-center py-5 text-muted">
+                                        <i class="fas fa-user-tie fa-3x mb-3"></i>
+                                        <h5>Aucun administrateur municipal</h5>
+                                        <p class="mb-0">Créez votre premier administrateur municipal</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Municipalities without Admin -->
+            <div class="card mt-4">
+                 <div class="card-header card-header-custom">
+                    <h5 class="mb-0">
+                        <i class="fas fa-exclamation-triangle me-2"></i>Municipalités sans Administrateur
+                        <small class="text-muted ms-2" th:text="'(' + ${municipalitesSansAdmin.size()} + ')'"></small>
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div th:each="municipalite : ${municipalitesSansAdmin}" 
+                             th:if="${#lists.size(municipalitesSansAdmin) > 0}" 
+                             class="col-md-4 mb-3">
+                            <div class="card municipalite-without-admin">
+                                <div class="card-body">
+                                    <h6 class="card-title" th:text="${municipalite.nom}"></h6>
+                                    <p class="card-text text-muted small mb-1">
+                                        <i class="fas fa-map-marker-alt"></i>
+                                        <span th:text="${municipalite.adresse}"></span>
+                                    </p>
+                                    <p class="card-text text-muted small mb-2">
+                                        <i class="fas fa-phone"></i>
+                                        <span th:text="${municipalite.telephone}"></span>
+                                    </p>
+                                    <button type="button" 
+                                            class="btn btn-sm btn-outline-primary assign-admin-btn"
+                                            data-bs-toggle="modal" 
+                                            data-bs-target="#createAdminModal"
+                                            th:attr="data-municipalite-id=${municipalite.id},
+                                                    data-municipalite-name=${municipalite.nom}">
+                                        <i class="fas fa-user-plus me-1"></i>Assigner un admin
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div th:if="${#lists.isEmpty(municipalitesSansAdmin)}" class="col-12">
+                            <p class="text-center text-muted py-3">
+                                <i class="fas fa-check-circle text-success me-1"></i>
+                                Toutes les municipalités ont un administrateur !
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Admin Modal -->
+    <div class="modal fade" id="createAdminModal" tabindex="-1" aria-labelledby="createAdminModalLabel" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-lg-custom">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title" id="createAdminModalLabel">
+                        <i class="fas fa-user-plus me-2"></i>Créer un Administrateur Municipal
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form th:action="@{/superAdmin/admins-municipaux/create}" method="post" th:object="${adminDTO}">
+                    <input type="hidden" name="_csrf" th:value="${_csrf.token}">
+                    <div class="modal-body">
+                        <div class="row">
+                            <!-- Informations personnelles -->
+                            <div class="col-md-6">
+                                <h6 class="border-bottom pb-2 mb-3">
+                                    <i class="fas fa-user me-1"></i>Informations personnelles
+                                </h6>
+                                
+                                <div class="mb-3">
+                                    <label for="nom" class="form-label">Nom *</label>
+                                    <input type="text" class="form-control" id="nom" th:field="*{nom}" 
+                                           placeholder="Entrez le nom" required>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="prenom" class="form-label">Prénom *</label>
+                                    <input type="text" class="form-control" id="prenom" th:field="*{prenom}" 
+                                           placeholder="Entrez le prénom" required>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="email" class="form-label">Email *</label>
+                                    <input type="email" class="form-control" id="email" th:field="*{email}" 
+                                           placeholder="exemple@municipalite.tn" required
+                                           onblur="AdminManager.checkEmailAvailability(this.value, null)">
+                                    <div id="email-feedback" class="form-text"></div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="telephone" class="form-label">Téléphone</label>
+                                    <input type="tel" class="form-control" id="telephone" th:field="*{telephone}" 
+                                           placeholder="12345678" pattern="[0-9]{8}">
+                                </div>
+                            </div>
+                            
+                            <!-- Informations professionnelles -->
+                            <div class="col-md-6">
+                                <h6 class="border-bottom pb-2 mb-3">
+                                    <i class="fas fa-briefcase me-1"></i>Informations professionnelles
+                                </h6>
+                                
+                                <div class="mb-3">
+                                    <label for="matricule" class="form-label">Matricule</label>
+                                    <input type="text" class="form-control" id="matricule" th:field="*{matricule}" 
+                                           placeholder="Matricule administratif"
+                                           onblur="AdminManager.checkMatriculeAvailability(this.value, null)">
+                                    <div id="matricule-feedback" class="form-text"></div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="motDePasse" class="form-label">Mot de passe *</label>
+                                    <input type="password" class="form-control" id="motDePasse" th:field="*{motDePasse}" 
+                                           placeholder="Minimum 8 caractères" required minlength="8">
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="municipaliteId" class="form-label">Municipalité d'affectation *</label>
+                                    <select class="form-select" id="municipaliteId" th:field="*{municipaliteId}" required>
+                                        <option value="">Sélectionnez une municipalité</option>
+                                        <option th:each="municipalite : ${municipalitesSansAdmin}"
+                                                th:value="${municipalite.id}"
+                                                th:text="${municipalite.nom} + ' (' + ${municipalite.gouvernorat.nom} + ')'">
+                                        </option>
+										<option th:each="municipalite : ${municipalitesAvecAdmin}"
+										        th:value="${municipalite.id}"
+										        th:text="${municipalite.nom} + ' (' + ${municipalite.gouvernorat.nom} + ') (déjà un admin)'"
+										        disabled>
+                                    </select>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <label for="municipaliteResidenceId" class="form-label">Municipalité de résidence *</label>
+                                    <select class="form-select" id="municipaliteResidenceId" th:field="*{municipaliteResidenceId}" required>
+                                        <option value="">Sélectionnez une municipalité</option>
+                                        <option th:each="municipalite : ${allMunicipalites}"
+                                                th:value="${municipalite.id}"
+                                                th:text="${municipalite.nom} + ' (' + ${municipalite.gouvernorat.nom} + ')'">
+                                        </option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="alert alert-info mt-3">
+                            <div class="d-flex">
+                                <i class="fas fa-info-circle me-2 mt-1"></i>
+                                <div>
+                                    <small>
+                                        <strong>Information :</strong> Le mot de passe doit être communiqué à l'administrateur municipal.<br>
+                                        Il pourra le modifier ultérieurement depuis son profil.
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                        <button type="submit" class="btn btn-primary" id="createSubmitBtn">
+                            <i class="fas fa-save me-1"></i>Créer l'administrateur
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Edit Admin Modal -->
+	<!-- Modal de modification -->
+	<div class="modal fade" id="editAdminModal" tabindex="-1" aria-labelledby="editAdminModalLabel" aria-hidden="true">
+	    <div class="modal-dialog modal-lg modal-lg-custom">
+	        <div class="modal-content">
+	            <div class="modal-header bg-warning text-white">
+	                <h5 class="modal-title" id="editAdminModalLabel">
+	                    <i class="fas fa-edit me-2"></i>Modifier l'Administrateur Municipal
+	                </h5>
+	                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+	            </div>
+	            <form id="editAdminForm" method="post">
+	                <input type="hidden" id="editAdminId" name="id">
+	                <input type="hidden" name="_csrf" th:value="${_csrf.token}">
+	                
+	                <div class="modal-body">
+	                    <div class="row">
+	                        <!-- Informations personnelles -->
+	                        <div class="col-md-6">
+	                            <h6 class="border-bottom pb-2 mb-3">
+	                                <i class="fas fa-user me-1"></i>Informations personnelles
+	                            </h6>
+	                            
+	                            <div class="mb-3">
+	                                <label for="editNom" class="form-label">Nom *</label>
+	                                <input type="text" class="form-control" id="editNom" name="nom" 
+	                                       placeholder="Entrez le nom" required>
+	                            </div>
+	                            
+	                            <div class="mb-3">
+	                                <label for="editPrenom" class="form-label">Prénom *</label>
+	                                <input type="text" class="form-control" id="editPrenom" name="prenom" 
+	                                       placeholder="Entrez le prénom" required>
+	                            </div>
+	                            
+	                            <div class="mb-3">
+	                                <label for="editEmail" class="form-label">Email *</label>
+	                                <input type="email" class="form-control" id="editEmail" name="email" 
+	                                       placeholder="exemple@municipalite.tn" required>
+	                                <div id="editEmailFeedback" class="form-text"></div>
+	                            </div>
+	                            
+	                            <div class="mb-3">
+	                                <label for="editTelephone" class="form-label">Téléphone</label>
+	                                <input type="tel" class="form-control" id="editTelephone" name="telephone" 
+	                                       placeholder="12345678" pattern="[0-9]{8}">
+	                            </div>
+	                        </div>
+	                        
+	                        <!-- Informations professionnelles -->
+	                        <div class="col-md-6">
+	                            <h6 class="border-bottom pb-2 mb-3">
+	                                <i class="fas fa-briefcase me-1"></i>Informations professionnelles
+	                            </h6>
+	                            
+	                            <div class="mb-3">
+	                                <label for="editMatricule" class="form-label">Matricule</label>
+	                                <input type="text" class="form-control" id="editMatricule" name="matricule" 
+	                                       placeholder="Matricule administratif">
+	                                <div id="editMatriculeFeedback" class="form-text"></div>
+	                            </div>
+	                            
+	                            <!-- ⭐ MODIFICATION ICI : Municipalité d'affectation MODIFIABLE ⭐ -->
+	                            <div class="mb-3">
+	                                <label for="editMunicipaliteId" class="form-label">Municipalité d'affectation *</label>
+	                                <select class="form-select" id="editMunicipaliteId" name="municipaliteId" required>
+	                                    <option value="">Sélectionnez une municipalité</option>
+	                                    <!-- Municipalités sans admin (disponibles) -->
+	                                    <option th:each="municipalite : ${municipalitesSansAdmin}"
+	                                            th:value="${municipalite.id}"
+	                                            th:text="${municipalite.nom} + ' (' + ${municipalite.gouvernorat.nom} + ')'">
+	                                    </option>
+	                                    <!-- Municipalité actuelle (gardée dans la liste) -->
+	                                    <option th:each="municipalite : ${municipalitesAvecAdmin}"
+	                                            th:value="${municipalite.id}"
+	                                            th:text="${municipalite.nom} + ' (' + ${municipalite.gouvernorat.nom} + ') (actuelle)'"
+	                                            th:attr="data-current='true'">
+	                                    </option>
+	                                </select>
+	                                <div class="form-text">
+	                                    <i class="fas fa-info-circle text-primary"></i> 
+	                                    Vous pouvez réaffecter cet administrateur à une autre municipalité
+	                                </div>
+	                            </div>
+	                            
+	                            <div class="mb-3">
+	                                <label for="editMunicipaliteResidenceId" class="form-label">Municipalité de résidence *</label>
+	                                <select class="form-select" id="editMunicipaliteResidenceId" name="municipaliteResidenceId" required>
+	                                    <option value="">Sélectionnez une municipalité</option>
+	                                    <option th:each="municipalite : ${allMunicipalites}"
+	                                            th:value="${municipalite.id}"
+	                                            th:text="${municipalite.nom} + ' (' + ${municipalite.gouvernorat.nom} + ')'">
+	                                    </option>
+	                                </select>
+	                            </div>
+	                        </div>
+	                    </div>
+	                    
+	                    <!-- Avertissement si changement de municipalité -->
+	                    <div class="alert alert-warning mt-3" id="municipaliteChangeWarning" style="display: none;">
+	                        <div class="d-flex">
+	                            <i class="fas fa-exclamation-triangle me-2 mt-1"></i>
+	                            <div>
+	                                <small>
+	                                    <strong>Attention :</strong> Si vous changez la municipalité d'affectation :
+	                                    <ul class="mb-0 mt-1">
+	                                        <li>L'ancienne municipalité n'aura plus d'administrateur</li>
+	                                        <li>La nouvelle municipalité aura cet administrateur</li>
+	                                        <li>Les incidents et rapports resteront liés à l'administrateur</li>
+	                                    </ul>
+	                                </small>
+	                            </div>
+	                        </div>
+	                    </div>
+	                    
+	                    <!-- Informations actuelles -->
+	                    <div class="alert alert-info mt-3">
+	                        <div class="d-flex">
+	                            <i class="fas fa-info-circle me-2 mt-1"></i>
+	                            <div>
+	                                <small>
+	                                    <strong>Note :</strong> Le mot de passe n'est pas modifiable ici.<br>
+	                                    L'administrateur municipal peut modifier son mot de passe depuis son profil.
+	                                </small>
+	                            </div>
+	                        </div>
+	                    </div>
+	                </div>
+	                <div class="modal-footer">
+	                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+	                    <button type="submit" class="btn btn-warning" id="editSubmitBtn">
+	                        <i class="fas fa-save me-1"></i>Enregistrer les modifications
+	                    </button>
+	                </div>
+	            </form>
+	        </div>
+	    </div>
+	</div>
+    
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    
+    <!-- Inclure votre fichier JS commun -->
+    <script th:src="@{/js/flash-messages.js}"></script>
+    
+    <!-- Script spécifique à la page -->
+    <script th:inline="javascript">
+        /*<![CDATA[*/
+        // Variables globales
+        const checkEmailUrl = /*[[@{/superAdmin/admins-municipaux/check-email}]]*/ '';
+        const checkMatriculeUrl = /*[[@{/superAdmin/admins-municipaux/check-matricule}]]*/ '';
+        const checkCanDeleteUrl = /*[[@{/superAdmin/admins-municipaux/can-delete/{id}(id=0)}]]*/ '';
+        const csrfToken = /*[[${_csrf.token}]]*/ '';
+        
+        // Gestionnaire des administrateurs municipaux
+        const AdminManager = {
+            // Initialisation
+            init: function() {
+                this.setupModals();
+                this.setupEventListeners();
+                this.setupFormValidation();
+                console.log('AdminManager initialized');
+            },
+            
+            // Configuration des modals
+            setupModals: function() {
+                // Modal de création avec pré-sélection
+                $('#createAdminModal').on('show.bs.modal', function (event) {
+                    const button = $(event.relatedTarget);
+                    const municipaliteId = button.data('municipalite-id');
+                    const municipaliteName = button.data('municipalite-name');
+                    
+                    // Réinitialiser
+                    $('#email-feedback').html('');
+                    $('#matricule-feedback').html('');
+                    
+                    if (municipaliteId) {
+                        $(this).find('#municipaliteId').val(municipaliteId);
+                        const feedback = $(this).find('#municipaliteId').next('.form-text');
+                        if (feedback.length) {
+                            feedback.html(
+                                `<i class="fas fa-info-circle text-primary"></i> Municipalité pré-sélectionnée : ${municipaliteName}`
+                            );
+                        }
+                    }
+                });
+                
+                // Modal de création - réinitialisation complète
+                $('#createAdminModal').on('hidden.bs.modal', function() {
+                    $(this).find('form')[0].reset();
+                    $('#email-feedback').html('');
+                    $('#matricule-feedback').html('');
+                });
+                
+                // Modal d'édition - réinitialisation
+                $('#editAdminModal').on('hidden.bs.modal', function() {
+                    $('#editEmailFeedback').html('');
+                    $('#editMatriculeFeedback').html('');
+                    $('#editAdminForm')[0].reset();
+                });
+            },
+            
+      
+			// Ouvrir modal d'édition
+			openEditModal: function(adminData) {
+			    console.log('Opening edit modal for:', adminData);
+			    
+			    // Remplir les champs du formulaire
+			    $('#editAdminId').val(adminData.id);
+			    $('#editNom').val(adminData.nom);
+			    $('#editPrenom').val(adminData.prenom);
+			    $('#editEmail').val(adminData.email);
+			    $('#editTelephone').val(adminData.telephone || '');
+			    $('#editMatricule').val(adminData.matricule || '');
+			    $('#editMunicipaliteId').val(adminData.municipaliteId);
+			    $('#editMunicipaliteResidenceId').val(adminData.municipaliteResidenceId);
+			    
+			    // Marquer l'option actuelle comme sélectionnée
+			    $('#editMunicipaliteId option[data-current="true"]').remove();
+			    
+			    // Ajouter l'option actuelle avec l'attribut data-current
+			    if (adminData.municipaliteId) {
+			        const currentOption = $('#editMunicipaliteId option[value="' + adminData.municipaliteId + '"]');
+			        if (currentOption.length > 0) {
+			            currentOption.attr('data-current', 'true');
+			            currentOption.text(currentOption.text() + ' (actuelle)');
+			        } else {
+			            // Si la municipalité actuelle n'est pas dans la liste (elle a un admin)
+			            $('#editMunicipaliteId').append(
+			                `<option value="${adminData.municipaliteId}" 
+			                        selected 
+			                        data-current="true">
+			                    ${adminData.municipaliteName} (actuelle)
+			                </option>`
+			            );
+			        }
+			    }
+			    
+			    // Gestion du changement de municipalité
+			    $('#editMunicipaliteId').off('change').on('change', function() {
+			        const selectedValue = $(this).val();
+			        const currentValue = adminData.municipaliteId;
+			        
+			        if (selectedValue !== currentValue) {
+			            $('#municipaliteChangeWarning').show();
+			        } else {
+			            $('#municipaliteChangeWarning').hide();
+			        }
+			    });
+			    
+			    // Mettre à jour l'action du formulaire
+			    const newAction = `/superAdmin/admins-municipaux/update/${adminData.id}`;
+			    $('#editAdminForm').attr('action', newAction);
+			    
+			    // Configurer les vérifications en temps réel
+			    $('#editEmail').off('blur').on('blur', function() {
+			        AdminManager.checkEmailAvailability($(this).val(), adminData.id);
+			    });
+			    
+			    $('#editMatricule').off('blur').on('blur', function() {
+			        AdminManager.checkMatriculeAvailability($(this).val(), adminData.id);
+			    });
+			    
+			    // Ouvrir le modal
+			    const editModal = new bootstrap.Modal(document.getElementById('editAdminModal'));
+			    editModal.show();
+			},
+			
+			
+			
+			
+            // Vérification disponibilité email
+            checkEmailAvailability: function(email, currentId = null) {
+                const feedbackId = currentId ? 'editEmailFeedback' : 'email-feedback';
+                const feedback = $(`#${feedbackId}`);
+                
+                if (!email) {
+                    feedback.html('');
+                    return;
+                }
+                
+                // Validation basique
+                if (!this.isValidEmail(email)) {
+                    feedback.html('<i class="fas fa-exclamation-triangle text-warning"></i> Format d\'email invalide');
+                    feedback.removeClass('text-success text-danger').addClass('text-warning');
+                    return;
+                }
+                
+                const params = { email: email };
+                if (currentId) {
+                    params.id = currentId;
+                }
+                
+                $.get(checkEmailUrl, params)
+                    .done(function(data) {
+                        if (data.available) {
+                            feedback.html('<i class="fas fa-check-circle text-success"></i> Email disponible');
+                            feedback.removeClass('text-danger text-warning').addClass('text-success');
+                        } else {
+                            feedback.html('<i class="fas fa-times-circle text-danger"></i> Email déjà utilisé');
+                            feedback.removeClass('text-success text-warning').addClass('text-danger');
+                        }
+                    })
+                    .fail(function() {
+                        feedback.html('<i class="fas fa-exclamation-triangle text-warning"></i> Erreur de vérification');
+                        feedback.removeClass('text-success text-danger').addClass('text-warning');
+                    });
+            },
+            
+            // Vérification disponibilité matricule
+            checkMatriculeAvailability: function(matricule, currentId = null) {
+                if (!matricule || matricule.trim() === '') {
+                    const feedbackId = currentId ? 'editMatriculeFeedback' : 'matricule-feedback';
+                    $(`#${feedbackId}`).html('');
+                    return;
+                }
+                
+                const feedbackId = currentId ? 'editMatriculeFeedback' : 'matricule-feedback';
+                const feedback = $(`#${feedbackId}`);
+                
+                const params = { matricule: matricule };
+                if (currentId) {
+                    params.id = currentId;
+                }
+                
+                $.get(checkMatriculeUrl, params)
+                    .done(function(data) {
+                        if (data.available) {
+                            feedback.html('<i class="fas fa-check-circle text-success"></i> Matricule disponible');
+                            feedback.removeClass('text-danger text-warning').addClass('text-success');
+                        } else {
+                            feedback.html('<i class="fas fa-times-circle text-danger"></i> Matricule déjà utilisé');
+                            feedback.removeClass('text-success text-warning').addClass('text-danger');
+                        }
+                    })
+                    .fail(function() {
+                        feedback.html('<i class="fas fa-exclamation-triangle text-warning"></i> Erreur de vérification');
+                        feedback.removeClass('text-success text-danger').addClass('text-warning');
+                    });
+            },
+            
+            // Vérifier si on peut supprimer avec SweetAlert
+            confirmDelete: function(adminId, adminName, adminEmail, municipaliteName) {
+                // Utiliser la fonction confirm de flash-messages.js
+                FlashMessages.confirm(
+                    'Confirmer la suppression',
+                    `Êtes-vous sûr de vouloir supprimer l'administrateur municipal "${adminName}" ?`,
+                    'Oui, supprimer',
+                    'Annuler'
+                ).then((result) => {
+                    if (result.isConfirmed) {
+                        AdminManager.submitDeleteForm(adminId);
+                    }
+                });
+            },
+            
+            // Soumettre le formulaire de suppression
+            submitDeleteForm: function(id) {
+                // Créer un formulaire dynamiquement
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = `/superAdmin/admins-municipaux/delete/${id}`;
+                form.style.display = 'none';
+                
+                // Ajouter le token CSRF
+                const csrfInput = document.createElement('input');
+                csrfInput.type = 'hidden';
+                csrfInput.name = '_csrf';
+                csrfInput.value = csrfToken;
+                form.appendChild(csrfInput);
+                
+                // Ajouter au body et soumettre
+                document.body.appendChild(form);
+                form.submit();
+            },
+            
+            // Validation d'email
+            isValidEmail: function(email) {
+                const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+                return re.test(email);
+            },
+            
+            // Configuration des écouteurs d'événements
+            setupEventListeners: function() {
+                // Clic sur bouton d'édition
+                $(document).on('click', '.edit-admin-btn', function() {
+                    const adminData = {
+                        id: $(this).data('id'),
+                        nom: $(this).data('nom'),
+                        prenom: $(this).data('prenom'),
+                        email: $(this).data('email'),
+                        telephone: $(this).data('telephone'),
+                        matricule: $(this).data('matricule'),
+                        municipaliteResidenceId: $(this).data('municipalite-residence-id'),
+                        municipaliteName: $(this).data('municipalite-name')
+                    };
+                    
+                    AdminManager.openEditModal(adminData);
+                });
+                
+                // Clic sur bouton de suppression
+                $(document).on('click', '.delete-admin-btn', function(e) {
+                    e.preventDefault();
+                    const adminId = $(this).data('id');
+                    const adminName = $(this).data('name');
+                    const adminEmail = $(this).data('email');
+                    const municipaliteName = $(this).data('municipalite');
+                    
+                    AdminManager.confirmDelete(adminId, adminName, adminEmail, municipaliteName);
+                });
+                
+                // Assigner admin à municipalité
+                $(document).on('click', '.assign-admin-btn', function() {
+                    const municipaliteId = $(this).data('municipalite-id');
+                    const municipaliteName = $(this).data('municipalite-name');
+                    
+                    // Pré-sélectionner la municipalité dans le modal de création
+                    const modal = $('#createAdminModal');
+                    modal.find('#municipaliteId').val(municipaliteId);
+                    
+                    // Afficher une notification
+                    FlashMessages.toast('info', `Municipalité ${municipaliteName} pré-sélectionnée`);
+                });
+            },
+            
+            // Validation des formulaires
+            setupFormValidation: function() {
+                // Validation formulaire de création
+                $('#createAdminModal form').on('submit', function(e) {
+                    const email = $('#email').val();
+                    if (!AdminManager.isValidEmail(email)) {
+                        e.preventDefault();
+                        FlashMessages.toast('error', 'Veuillez entrer une adresse email valide');
+                        return;
+                    }
+                    
+                    const emailFeedback = $('#email-feedback');
+                    const hasEmailError = emailFeedback.text().includes('déjà utilisé') && 
+                                        emailFeedback.hasClass('text-danger');
+                    
+                    const matriculeFeedback = $('#matricule-feedback');
+                    const hasMatriculeError = matriculeFeedback.text().includes('déjà utilisé') && 
+                                             matriculeFeedback.hasClass('text-danger');
+                    
+                    if (hasEmailError || hasMatriculeError) {
+                        e.preventDefault();
+                        FlashMessages.toast('error', 'Veuillez corriger les erreurs avant de soumettre');
+                    }
+                });
+                
+                // Validation formulaire d'édition
+                $('#editAdminForm').on('submit', function(e) {
+                    const email = $('#editEmail').val();
+                    if (!AdminManager.isValidEmail(email)) {
+                        e.preventDefault();
+                        FlashMessages.toast('error', 'Veuillez entrer une adresse email valide');
+                        return;
+                    }
+                    
+                    const emailFeedback = $('#editEmailFeedback');
+                    const hasEmailError = emailFeedback.text().includes('déjà utilisé') && 
+                                        emailFeedback.hasClass('text-danger');
+                    
+                    const matriculeFeedback = $('#editMatriculeFeedback');
+                    const hasMatriculeError = matriculeFeedback.text().includes('déjà utilisé') && 
+                                             matriculeFeedback.hasClass('text-danger');
+                    
+                    if (hasEmailError || hasMatriculeError) {
+                        e.preventDefault();
+                        FlashMessages.toast('error', 'Veuillez corriger les erreurs avant de soumettre');
+                    }
+                });
+            }
+        };
+        
+        // Initialisation quand le DOM est chargé
+        document.addEventListener('DOMContentLoaded', function() {
+            AdminManager.init();
+            
+            // Exposer les fonctions globalement
+            window.AdminManager = AdminManager;
+            
+            // Nettoyer les alertes Bootstrap après 5 secondes
+            setTimeout(() => {
+                const alerts = document.querySelectorAll('.alert.alert-dismissible');
+                alerts.forEach(alert => {
+                    const closeBtn = alert.querySelector('.btn-close');
+                    if (closeBtn) {
+                        closeBtn.click();
+                    }
+                });
+            }, 5000);
+        });
+        /*]]>*/
+    </script>
+</body>
+</html>

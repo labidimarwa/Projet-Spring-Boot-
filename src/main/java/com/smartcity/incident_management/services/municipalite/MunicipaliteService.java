@@ -36,4 +36,11 @@ public interface MunicipaliteService {
     boolean existsByNom(String nom);
     boolean existsByEmail(String email);
     boolean existsByTelephone(String telephone);
+    
+    
+ // Ajoutez ces méthodes à votre MunicipaliteService
+
+    List<MunicipaliteResponseDTO> getMunicipalitesSansAdmin();
+    List<MunicipaliteResponseDTO> getMunicipalitesAvecAdmin();
+    long countMunicipalitesWithAdmin();
 }

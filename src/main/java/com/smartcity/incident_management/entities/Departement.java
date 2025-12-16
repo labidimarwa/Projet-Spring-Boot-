@@ -22,10 +22,12 @@ public class Departement {
     @Column(nullable = false, unique = true)
     private String nom;
     
-    @OneToMany(mappedBy = "departement", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OneToMany(mappedBy = "departement", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     private List<AgentMunicipalite> agents = new ArrayList<>();
     
-    @OneToMany(mappedBy = "departement", cascade = CascadeType.ALL, orphanRemoval = true)
+    
+    
+    @OneToMany(mappedBy = "departement", fetch = FetchType.LAZY,  cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Incident> incidents = new ArrayList<>();
 }
 
