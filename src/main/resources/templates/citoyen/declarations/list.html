@@ -1,0 +1,1102 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head}">
+    <title>Nouveau Signalement d'Incident</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        /* Styles améliorés pour la carte */
+ 
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+        <div th:replace="~{fragments/appbar :: appbar}"></div>
+
+        <div class="main-content">
+            <!-- En-tête avec indicateur de progression -->
+            <div class="mb-4">
+                <h2 class="mb-2"><i class="fas fa-flag-checkered me-2"></i>Nouveau Signalement d'Incident</h2>
+                <p class="text-muted mb-3">Signalez un problème dans votre ville pour une intervention rapide</p>
+                
+                <!-- Indicateur de progression -->
+                <div class="progress-indicator">
+                    <div class="progress-step active">
+                        <div class="progress-step-circle">1</div>
+                        <div class="progress-step-label">Localisation</div>
+                    </div>
+                    <div class="progress-step">
+                        <div class="progress-step-circle">2</div>
+                        <div class="progress-step-label">Détails</div>
+                    </div>
+                    <div class="progress-step">
+                        <div class="progress-step-circle">3</div>
+                        <div class="progress-step-label">Validation</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Formulaire -->
+            <div class="card card-hover">
+                <div class="card-body">
+                    <form th:action="@{/citoyen/declarations/nouveau}" 
+                          method="post" 
+                          enctype="multipart/form-data"
+                          th:object="${declarationDTO}"
+                          id="incidentForm">
+                        
+                        <!-- Messages d'erreur -->
+                        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show">
+                            <i class="fas fa-exclamation-triangle me-2"></i>
+                            <span th:text="${error}"></span>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                        
+                        <!-- SECTION 1: LOCALISATION -->
+                        <div class="form-section">
+                            <h5 class="form-section-title">
+                                <i class="fas fa-map-marked-alt"></i>
+                                <span>1. Localisation de l'incident</span>
+                            </h5>
+                            <p class="text-muted mb-3">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Définissez l'emplacement exact de l'incident sur la carte ou recherchez une adresse
+                            </p>
+                            
+                            <!-- Recherche d'adresse -->
+                            <div class="search-container">
+                                <label class="form-label fw-semibold mb-2">
+                                    <i class="fas fa-search me-1"></i>Rechercher une adresse:
+                                </label>
+                                <div class="input-group input-group-lg shadow-sm">
+                                    <input type="text" 
+                                           class="form-control" 
+                                           id="searchLocation" 
+                                           placeholder="Saisissez une adresse, un lieu ou un point de repère..."
+                                           autocomplete="off">
+                                    <button class="btn btn-primary" type="button" id="searchBtn">
+                                        <i class="fas fa-search"></i>
+                                        <span class="d-none d-md-inline ms-1">Rechercher</span>
+                                    </button>
+                                    <button class="btn btn-outline-secondary" type="button" id="currentLocationBtn" 
+                                            title="Utiliser ma position actuelle">
+                                        <i class="fas fa-location-crosshairs"></i>
+                                    </button>
+                                </div>
+                                <div id="searchResults" class="search-results"></div>
+                            </div>
+                            
+                            <!-- Carte interactive -->
+                            <div class="mb-4">
+                                <div id="map" class="mb-3"></div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <small class="text-muted">
+                                        <i class="fas fa-hand-pointer me-1"></i>
+                                        Cliquez sur la carte ou déplacez le marqueur pour préciser l'emplacement
+                                    </small>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="resetMapBtn">
+                                        <i class="fas fa-redo me-1"></i>Réinitialiser
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Informations de localisation sélectionnée -->
+                            <div class="location-info-card">
+                                <h6 class="fw-semibold mb-2">
+                                    <i class="fas fa-check-circle text-success me-1"></i>
+                                    Emplacement sélectionné
+                                </h6>
+                                <div class="address-display mb-2" id="selectedAddress">
+                                    <span class="text-muted">Aucune adresse sélectionnée</span>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <small class="text-muted">
+                                            <i class="fas fa-latitude me-1"></i>
+                                            Latitude: <span id="latValue">36.8</span>
+                                        </small>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <small class="text-muted">
+                                            <i class="fas fa-longitude me-1"></i>
+                                            Longitude: <span id="lngValue">10.18</span>
+                                        </small>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Champs cachés pour les coordonnées -->
+                            <input type="hidden" th:field="*{latitude}" id="latitude">
+                            <input type="hidden" th:field="*{longitude}" id="longitude">
+                            <input type="hidden" th:field="*{adresse}" id="adresse">
+                        </div>
+                        
+                        <!-- SECTION 2: DÉTAILS DE L'INCIDENT -->
+                        <div class="form-section">
+                            <h5 class="form-section-title">
+                                <i class="fas fa-clipboard-list"></i>
+                                <span>2. Détails de l'incident</span>
+                            </h5>
+                            
+                            <div class="row">
+                                <!-- Département -->
+                                <div class="col-md-6 mb-3">
+                                    <label for="departementId" class="form-label fw-semibold">
+                                        <i class="fas fa-building me-1"></i>Département concerné *
+                                    </label>
+                                    <select th:field="*{departementId}" 
+                                            class="form-select" 
+                                            id="departementId"
+                                            required>
+                                        <option value="">Sélectionnez un département...</option>
+                                        <option th:each="dept : ${departements}" 
+                                                th:value="${dept.id}" 
+                                                th:text="${dept.nom}">
+                                        </option>
+                                    </select>
+                                    <small class="form-text text-muted">
+                                        Sélectionnez le service municipal concerné par cet incident
+                                    </small>
+                                </div>
+                                
+                                <!-- Catégorie d'incident (si disponible) -->
+                                <div class="col-md-6 mb-3">
+                                    <label for="incidentType" class="form-label fw-semibold">
+                                        <i class="fas fa-tags me-1"></i>Type d'incident
+                                    </label>
+                                    <select class="form-select" id="incidentType">
+                                        <option value="">Type d'incident (optionnel)</option>
+                                        <option value="infrastructure">Problème d'infrastructure</option>
+                                        <option value="nid_poule">Nid-de-poule</option>
+                                        <option value="eclairage">Éclairage public</option>
+                                        <option value="dechets">Déchets</option>
+                                        <option value="eau">Problème d'eau</option>
+                                        <option value="autre">Autre</option>
+                                    </select>
+                                </div>
+                                
+                                <!-- Titre -->
+                                <div class="col-md-12 mb-3">
+                                    <label for="titre" class="form-label fw-semibold">
+                                        <i class="fas fa-heading me-1"></i>Titre du signalement *
+                                    </label>
+                                    <input type="text" 
+                                           th:field="*{titre}" 
+                                           class="form-control" 
+                                           id="titre"
+                                           placeholder="Ex: Nid-de-poule dangereux sur l'avenue Habib Bourguiba"
+                                           required
+                                           maxlength="100">
+                                    <div class="d-flex justify-content-between mt-1">
+                                        <small class="form-text text-muted">
+                                            Décrivez brièvement le problème
+                                        </small>
+                                        <small class="form-text">
+                                            <span id="titreCount">0</span>/100 caractères
+                                        </small>
+                                    </div>
+                                </div>
+                                
+                                <!-- Description -->
+                                <div class="col-md-12 mb-4">
+                                    <label for="description" class="form-label fw-semibold">
+                                        <i class="fas fa-align-left me-1"></i>Description détaillée *
+                                    </label>
+                                    <textarea th:field="*{description}" 
+                                              class="form-control" 
+                                              id="description"
+                                              rows="5"
+                                              placeholder="Décrivez précisément l'incident...
+• Quelle est la nature exacte du problème ?
+• Depuis combien de temps existe-t-il ?
+• Quels sont les risques potentiels ?
+• Avez-vous déjà signalé ce problème ?"
+                                              required
+                                              maxlength="2000"></textarea>
+                                    <div class="d-flex justify-content-between mt-1">
+                                        <small class="form-text text-muted">
+                                            Fournissez autant de détails que possible
+                                        </small>
+                                        <small class="form-text">
+                                            <span id="descriptionCount">0</span>/2000 caractères
+                                        </small>
+                                    </div>
+                                </div>
+                                
+                                <!-- Commentaire optionnel -->
+                                <div class="col-md-12 mb-4">
+                                    <label for="commentaire" class="form-label fw-semibold">
+                                        <i class="fas fa-comment-dots me-1"></i>Informations complémentaires (optionnel)
+                                    </label>
+                                    <textarea th:field="*{commentaire}" 
+                                              class="form-control" 
+                                              id="commentaire"
+                                              rows="3"
+                                              placeholder="Informations supplémentaires, suggestions, ou détails techniques..."></textarea>
+                                    <small class="form-text text-muted">
+                                        Vous pouvez ajouter des remarques supplémentaires ici
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- SECTION 3: PHOTOS ET PIÈCES JOINTES -->
+                        <div class="form-section">
+                            <h5 class="form-section-title">
+                                <i class="fas fa-images"></i>
+                                <span>3. Photos et preuves visuelles (optionnel)</span>
+                            </h5>
+                            
+                            <div class="photo-preview-container" onclick="document.getElementById('photos').click()">
+                                <div class="mb-3">
+                                    <i class="fas fa-cloud-upload-alt fa-3x text-primary mb-3"></i>
+                                    <h5 class="fw-semibold">Ajouter des photos</h5>
+                                    <p class="text-muted mb-3">
+                                        Cliquez ici ou glissez-déposez des photos pour les ajouter<br>
+                                        (Format accepté: JPG, PNG, GIF • Max: 5Mo par fichier)
+                                    </p>
+                                    <div class="d-flex justify-content-center gap-2">
+                                        <span class="badge bg-primary">Jusqu'à 5 photos</span>
+                                        <span class="badge bg-info">5Mo max par photo</span>
+                                    </div>
+                                </div>
+                                <input type="file" 
+                                       name="photos" 
+                                       id="photos" 
+                                       multiple 
+                                       accept="image/*"
+                                       onchange="previewPhotos(event)"
+                                       style="display: none;">
+                            </div>
+                            
+                            <!-- Prévisualisation des photos -->
+                            <div id="photoPreview" class="d-flex flex-wrap justify-content-center mt-4"></div>
+                            
+                            <!-- Compteur de photos -->
+                            <div class="text-center mt-3">
+                                <small class="text-muted">
+                                    <i class="fas fa-camera me-1"></i>
+                                    <span id="photoCount">0</span>/5 photos sélectionnées
+                                </small>
+                            </div>
+                        </div>
+                        
+                        <!-- SECTION 4: RÉSUMÉ ET SOUMISSION -->
+                        <div class="form-section">
+                            <h5 class="form-section-title">
+                                <i class="fas fa-clipboard-check"></i>
+                                <span>4. Validation et soumission</span>
+                            </h5>
+                            
+                            <!-- Résumé rapide -->
+                            <div class="alert alert-info">
+                                <div class="d-flex align-items-center">
+                                    <i class="fas fa-info-circle fa-2x me-3 text-info"></i>
+                                    <div>
+                                        <h6 class="mb-1 fw-semibold">Avant de soumettre :</h6>
+                                        <ul class="mb-0 ps-3">
+                                            <li>Vérifiez que la localisation est correcte</li>
+                                            <li>Assurez-vous que la description est claire</li>
+                                            <li>Ajoutez des photos si possible pour faciliter l'intervention</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Informations de contact (pré-remplies depuis le profil) -->
+                            <div class="card bg-light mb-4">
+                                <div class="card-body">
+                                    <h6 class="card-title fw-semibold">
+                                        <i class="fas fa-user me-2"></i>Informations de contact
+                                    </h6>
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <small class="text-muted">Nom :</small>
+                                            <p class="mb-1 fw-medium" th:text="${citoyenNom ?: 'Non défini'}"></p>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <small class="text-muted">Email :</small>
+                                            <p class="mb-0 fw-medium" th:text="${citoyenEmail ?: 'Non défini'}"></p>
+                                        </div>
+                                    </div>
+                                    <small class="text-muted">
+                                        <i class="fas fa-info-circle me-1"></i>
+                                        Ces informations sont utilisées pour vous tenir informé de l'avancement
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Boutons d'action -->
+                        <div class="d-flex justify-content-between pt-3 border-top">
+                            <a th:href="@{/citoyen/declarations}" class="btn btn-outline-secondary btn-action">
+                                <i class="fas fa-times me-2"></i>Annuler
+                            </a>
+                            <div>
+                                <button type="button" class="btn btn-outline-primary btn-action me-2" id="previewBtn">
+                                    <i class="fas fa-eye me-2"></i>Prévisualiser
+                                </button>
+                                <button type="submit" class="btn btn-primary btn-action" id="submitBtn">
+                                    <i class="fas fa-paper-plane me-2"></i>Soumettre le signalement
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+    // Variables globales
+    var map, marker;
+    var searchResults = [];
+    var selectedAddress = '';
+    var currentPosition = null;
+    
+    // Initialisation
+    document.addEventListener('DOMContentLoaded', function() {
+        initMap();
+        setupSearch();
+        setupFormValidation();
+        setupCharacterCounters();
+        
+        // Initialiser l'indicateur de progression
+        updateProgressIndicator();
+    });
+    
+    // Initialisation de la carte
+    function initMap() {
+        const defaultLat = 36.8;
+        const defaultLng = 10.18;
+        const zoom = 12;
+        
+        // Initialiser la carte
+        map = L.map('map', {
+            zoomControl: true,
+            attributionControl: false
+        }).setView([defaultLat, defaultLng], zoom);
+        
+        // Ajouter la couche OpenStreetMap
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        }).addTo(map);
+        
+        // Ajouter le contrôle d'attribution personnalisé
+        L.control.attribution({
+            position: 'bottomright',
+            prefix: '<a href="https://leafletjs.com/" title="A JS library for interactive maps">Leaflet</a>'
+        }).addTo(map);
+        
+        // Créer un marqueur initial avec un style personnalisé
+        const customIcon = L.divIcon({
+            html: '<i class="fas fa-map-marker-alt fa-2x text-danger"></i>',
+            iconSize: [40, 40],
+            iconAnchor: [20, 40],
+            className: 'custom-marker'
+        });
+        
+        marker = L.marker([defaultLat, defaultLng], {
+            draggable: true,
+            icon: customIcon,
+            title: 'Position de l\'incident'
+        }).addTo(map);
+        
+        // Mettre à jour les coordonnées quand le marqueur est déplacé
+        marker.on('dragend', function(e) {
+            const lat = e.target.getLatLng().lat;
+            const lng = e.target.getLatLng().lng;
+            updateLocation(lat, lng);
+        });
+        
+        // Ajouter un événement de clic sur la carte
+        map.on('click', function(e) {
+            const lat = e.latlng.lat;
+            const lng = e.latlng.lng;
+            
+            if (marker) {
+                marker.setLatLng(e.latlng);
+            } else {
+                marker = L.marker(e.latlng, {draggable: true, icon: customIcon}).addTo(map);
+            }
+            
+            updateLocation(lat, lng);
+        });
+        
+        // Initialiser avec les valeurs par défaut
+        updateLocation(defaultLat, defaultLng);
+        
+        // Bouton de réinitialisation
+        document.getElementById('resetMapBtn').addEventListener('click', function() {
+            resetMap();
+        });
+        
+        // Bouton de localisation actuelle
+        document.getElementById('currentLocationBtn').addEventListener('click', function() {
+            getCurrentLocation();
+        });
+    }
+    
+    // Réinitialiser la carte
+    function resetMap() {
+        const defaultLat = 36.8;
+        const defaultLng = 10.18;
+        
+        map.setView([defaultLat, defaultLng], 12);
+        
+        if (marker) {
+            marker.setLatLng([defaultLat, defaultLng]);
+        }
+        
+        updateLocation(defaultLat, defaultLng);
+        
+        // Afficher un message
+        showToast('Carte réinitialisée à la position par défaut', 'info');
+    }
+    
+    // Obtenir la position actuelle
+    function getCurrentLocation() {
+        if (!navigator.geolocation) {
+            showToast('La géolocalisation n\'est pas supportée par votre navigateur', 'error');
+            return;
+        }
+        
+        document.getElementById('currentLocationBtn').innerHTML = 
+            '<i class="fas fa-spinner fa-spin"></i>';
+        
+        navigator.geolocation.getCurrentPosition(
+            function(position) {
+                const lat = position.coords.latitude;
+                const lng = position.coords.longitude;
+                
+                map.setView([lat, lng], 16);
+                
+                if (marker) {
+                    marker.setLatLng([lat, lng]);
+                }
+                
+                updateLocation(lat, lng);
+                reverseGeocode(lat, lng);
+                
+                document.getElementById('currentLocationBtn').innerHTML = 
+                    '<i class="fas fa-location-crosshairs"></i>';
+                
+                showToast('Position actuelle détectée avec succès', 'success');
+            },
+            function(error) {
+                console.error('Erreur de géolocalisation:', error);
+                document.getElementById('currentLocationBtn').innerHTML = 
+                    '<i class="fas fa-location-crosshairs"></i>';
+                
+                let message = 'Impossible d\'obtenir votre position';
+                switch(error.code) {
+                    case error.PERMISSION_DENIED:
+                        message = 'Permission de géolocalisation refusée';
+                        break;
+                    case error.POSITION_UNAVAILABLE:
+                        message = 'Informations de position non disponibles';
+                        break;
+                    case error.TIMEOUT:
+                        message = 'La requête de position a expiré';
+                        break;
+                }
+                
+                showToast(message, 'error');
+            },
+            {
+                enableHighAccuracy: true,
+                timeout: 10000,
+                maximumAge: 0
+            }
+        );
+    }
+    
+    // Mettre à jour la localisation
+    function updateLocation(lat, lng) {
+        document.getElementById('latitude').value = lat.toFixed(6);
+        document.getElementById('longitude').value = lng.toFixed(6);
+        
+        document.getElementById('latValue').textContent = lat.toFixed(6);
+        document.getElementById('lngValue').textContent = lng.toFixed(6);
+        
+        reverseGeocode(lat, lng);
+    }
+    
+    // Configuration de la recherche
+    function setupSearch() {
+        const searchInput = document.getElementById('searchLocation');
+        const searchBtn = document.getElementById('searchBtn');
+        const resultsContainer = document.getElementById('searchResults');
+        
+        searchBtn.addEventListener('click', performSearch);
+        searchInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                performSearch();
+            }
+        });
+        
+        // Recherche pendant la saisie (avec délai)
+        let searchTimeout;
+        searchInput.addEventListener('input', function(e) {
+            clearTimeout(searchTimeout);
+            const query = this.value.trim();
+            
+            if (query.length < 2) {
+                resultsContainer.style.display = 'none';
+                return;
+            }
+            
+            searchTimeout = setTimeout(() => {
+                performSearch();
+            }, 500);
+        });
+        
+        // Fermer les résultats en cliquant ailleurs
+        document.addEventListener('click', function(e) {
+            if (!searchInput.contains(e.target) && !resultsContainer.contains(e.target)) {
+                resultsContainer.style.display = 'none';
+            }
+        });
+    }
+    
+    // Effectuer une recherche
+    function performSearch() {
+        const query = document.getElementById('searchLocation').value.trim();
+        const resultsContainer = document.getElementById('searchResults');
+        
+        if (query.length < 2) {
+            showSearchResults('Saisissez au moins 2 caractères pour rechercher', 'info');
+            return;
+        }
+        
+        showSearchResults('Recherche en cours...', 'loading');
+        
+        // Utiliser Nominatim pour la recherche géographique
+        const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}+Tunisie&limit=10&countrycodes=tn&accept-language=fr`;
+        
+        fetch(url)
+            .then(response => {
+                if (!response.ok) throw new Error('Erreur réseau');
+                return response.json();
+            })
+            .then(data => {
+                searchResults = data;
+                
+                if (data.length === 0) {
+                    showSearchResults('Aucun résultat trouvé pour "' + query + '"', 'info');
+                    return;
+                }
+                
+                let resultsHTML = '';
+                data.forEach((result, index) => {
+                    const displayName = result.display_name || '';
+                    const truncatedName = displayName.length > 80 ? 
+                        displayName.substring(0, 77) + '...' : displayName;
+                    
+                    resultsHTML += `
+                        <div class="search-result-item" data-index="${index}">
+                            <div class="result-title">
+                                <i class="fas fa-map-marker-alt me-2 text-primary"></i>
+                                ${result.display_name?.split(',')[0] || 'Lieu'}
+                            </div>
+                            <div class="result-address">${truncatedName}</div>
+                            <div class="result-coords">
+                                <i class="fas fa-location-dot me-1"></i>
+                                ${parseFloat(result.lat).toFixed(4)}, ${parseFloat(result.lon).toFixed(4)}
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                resultsContainer.innerHTML = resultsHTML;
+                resultsContainer.style.display = 'block';
+                
+                // Ajouter les événements
+                resultsContainer.querySelectorAll('.search-result-item').forEach(item => {
+                    item.addEventListener('click', function() {
+                        const index = parseInt(this.getAttribute('data-index'));
+                        selectSearchResult(index);
+                    });
+                });
+            })
+            .catch(error => {
+                console.error('Erreur de recherche:', error);
+                showSearchResults('Erreur lors de la recherche. Veuillez réessayer.', 'error');
+            });
+    }
+    
+    // Afficher les résultats de recherche
+    function showSearchResults(message, type) {
+        const resultsContainer = document.getElementById('searchResults');
+        let className = 'p-3 text-center';
+        
+        if (type === 'loading') {
+            resultsContainer.innerHTML = `
+                <div class="${className}">
+                    <div class="spinner-border spinner-border-sm text-primary" role="status">
+                        <span class="visually-hidden">Chargement...</span>
+                    </div>
+                    <span class="ms-2">${message}</span>
+                </div>
+            `;
+        } else if (type === 'error') {
+            resultsContainer.innerHTML = `
+                <div class="${className} text-danger">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    ${message}
+                </div>
+            `;
+        } else {
+            resultsContainer.innerHTML = `
+                <div class="${className} text-muted">
+                    <i class="fas fa-info-circle me-2"></i>
+                    ${message}
+                </div>
+            `;
+        }
+        
+        resultsContainer.style.display = 'block';
+    }
+    
+    // Sélectionner un résultat de recherche
+    function selectSearchResult(index) {
+        const result = searchResults[index];
+        if (!result) return;
+        
+        document.getElementById('searchLocation').value = result.display_name;
+        document.getElementById('searchResults').style.display = 'none';
+        
+        const lat = parseFloat(result.lat);
+        const lng = parseFloat(result.lon);
+        
+        // Mettre à jour la carte
+        map.setView([lat, lng], 16);
+        
+        if (marker) {
+            marker.setLatLng([lat, lng]);
+        } else {
+            marker = L.marker([lat, lng], {draggable: true}).addTo(map);
+        }
+        
+        updateLocation(lat, lng);
+        
+        // Mettre à jour l'affichage
+        selectedAddress = result.display_name;
+        updateAddressDisplay(selectedAddress);
+        
+        showToast('Emplacement sélectionné avec succès', 'success');
+    }
+    
+    // Géocodage inverse
+    function reverseGeocode(lat, lng) {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&zoom=18&addressdetails=1`;
+        
+        fetch(url)
+            .then(response => response.json())
+            .then(data => {
+                if (data && data.display_name) {
+                    selectedAddress = data.display_name;
+                    updateAddressDisplay(selectedAddress);
+                }
+            })
+            .catch(error => {
+                console.error('Erreur de géocodage inverse:', error);
+                // Utiliser une adresse générique en cas d'erreur
+                selectedAddress = `Localisation (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
+                updateAddressDisplay(selectedAddress);
+            });
+    }
+    
+    // Mettre à jour l'affichage de l'adresse
+    function updateAddressDisplay(address) {
+        document.getElementById('adresse').value = address;
+        
+        const displayElement = document.getElementById('selectedAddress');
+        if (address) {
+            displayElement.innerHTML = `
+                <div class="d-flex align-items-start">
+                    <i class="fas fa-check-circle text-success mt-1 me-2"></i>
+                    <div>
+                        <strong>Adresse:</strong><br>
+                        <span class="text-break">${address}</span>
+                    </div>
+                </div>
+            `;
+            displayElement.classList.remove('text-muted');
+        } else {
+            displayElement.innerHTML = '<span class="text-muted">Aucune adresse sélectionnée</span>';
+            displayElement.classList.add('text-muted');
+        }
+    }
+    
+    // Prévisualiser les photos
+    function previewPhotos(event) {
+        const files = event.target.files;
+        const preview = document.getElementById('photoPreview');
+        const photoCount = document.getElementById('photoCount');
+        
+        preview.innerHTML = '';
+        
+        if (files.length > 5) {
+            showToast('Maximum 5 photos autorisées. Seules les 5 premières seront conservées.', 'warning');
+        }
+        
+        const validFiles = Array.from(files).slice(0, 5);
+        photoCount.textContent = validFiles.length;
+        
+        validFiles.forEach(file => {
+            if (!file.type.match('image.*')) {
+                showToast('Seules les images sont autorisées', 'error');
+                return;
+            }
+            
+            if (file.size > 5 * 1024 * 1024) {
+                showToast(`La photo "${file.name}" dépasse la taille maximale de 5MB`, 'error');
+                return;
+            }
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const imgContainer = document.createElement('div');
+                imgContainer.className = 'position-relative';
+                
+                const img = document.createElement('img');
+                img.src = e.target.result;
+                img.className = 'photo-preview';
+                img.alt = 'Prévisualisation';
+                
+                const removeBtn = document.createElement('button');
+                removeBtn.type = 'button';
+                removeBtn.className = 'btn btn-danger btn-sm position-absolute top-0 end-0 m-1';
+                removeBtn.innerHTML = '<i class="fas fa-times"></i>';
+                removeBtn.onclick = function() {
+                    imgContainer.remove();
+                    updatePhotoCount();
+                };
+                
+                imgContainer.appendChild(img);
+                imgContainer.appendChild(removeBtn);
+                preview.appendChild(imgContainer);
+            };
+            reader.readAsDataURL(file);
+        });
+        
+        updateProgressIndicator();
+    }
+    
+    // Mettre à jour le compteur de photos
+    function updatePhotoCount() {
+        const preview = document.getElementById('photoPreview');
+        const photoCount = document.getElementById('photoCount');
+        const count = preview.children.length;
+        photoCount.textContent = count;
+    }
+    
+    // Configuration des compteurs de caractères
+    function setupCharacterCounters() {
+        const titreInput = document.getElementById('titre');
+        const descriptionInput = document.getElementById('description');
+        
+        titreInput.addEventListener('input', function() {
+            document.getElementById('titreCount').textContent = this.value.length;
+        });
+        
+        descriptionInput.addEventListener('input', function() {
+            document.getElementById('descriptionCount').textContent = this.value.length;
+        });
+        
+        // Initialiser les compteurs
+        document.getElementById('titreCount').textContent = titreInput.value.length;
+        document.getElementById('descriptionCount').textContent = descriptionInput.value.length;
+    }
+    
+    // Validation du formulaire
+    function setupFormValidation() {
+        const form = document.getElementById('incidentForm');
+        const submitBtn = document.getElementById('submitBtn');
+        
+        form.addEventListener('submit', function(event) {
+            if (!validateForm()) {
+                event.preventDefault();
+                return false;
+            }
+            
+            // Désactiver le bouton de soumission pour éviter les doubles clics
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Soumission en cours...';
+        });
+        
+        // Bouton de prévisualisation
+        document.getElementById('previewBtn').addEventListener('click', function() {
+            if (validateForm(true)) {
+                showPreview();
+            }
+        });
+    }
+    
+    // Valider le formulaire
+    function validateForm(isPreview = false) {
+        const errors = [];
+        
+        // Vérifier la localisation
+        const lat = document.getElementById('latitude').value;
+        const lng = document.getElementById('longitude').value;
+        const adresse = document.getElementById('adresse').value;
+        
+        if (!lat || !lng || !adresse) {
+            errors.push('Veuillez sélectionner une localisation sur la carte');
+            scrollToSection('map');
+        }
+        
+        // Vérifier le département
+        const departement = document.getElementById('departementId').value;
+        if (!departement) {
+            errors.push('Veuillez sélectionner un département concerné');
+            scrollToSection('departementId');
+        }
+        
+        // Vérifier le titre
+        const titre = document.getElementById('titre').value.trim();
+        if (!titre || titre.length < 10) {
+            errors.push('Le titre doit contenir au moins 10 caractères');
+            scrollToSection('titre');
+        }
+        
+        // Vérifier la description
+        const description = document.getElementById('description').value.trim();
+        if (!description || description.length < 50) {
+            errors.push('La description doit contenir au moins 50 caractères');
+            scrollToSection('description');
+        }
+        
+        if (errors.length > 0) {
+            if (!isPreview) {
+                showErrorMessages(errors);
+            }
+            return false;
+        }
+        
+        return true;
+    }
+    
+    // Afficher les messages d'erreur
+    function showErrorMessages(errors) {
+        let errorHtml = '<ul class="mb-0">';
+        errors.forEach(error => {
+            errorHtml += `<li>${error}</li>`;
+        });
+        errorHtml += '</ul>';
+        
+        const alertDiv = document.createElement('div');
+        alertDiv.className = 'alert alert-danger alert-dismissible fade show';
+        alertDiv.innerHTML = `
+            <i class="fas fa-exclamation-triangle me-2"></i>
+            <strong>Veuillez corriger les erreurs suivantes :</strong>
+            ${errorHtml}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        `;
+        
+        // Insérer au début du formulaire
+        const form = document.getElementById('incidentForm');
+        form.insertBefore(alertDiv, form.firstChild);
+        
+        // Défiler vers le haut
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    
+    // Défiler vers une section
+    function scrollToSection(sectionId) {
+        const element = document.getElementById(sectionId);
+        if (element) {
+            element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            
+            // Ajouter un effet de surbrillance
+            element.style.transition = 'box-shadow 0.3s ease';
+            element.style.boxShadow = '0 0 0 3px rgba(255, 0, 0, 0.3)';
+            
+            setTimeout(() => {
+                element.style.boxShadow = '';
+            }, 2000);
+        }
+    }
+    
+    // Mettre à jour l'indicateur de progression
+    function updateProgressIndicator() {
+        const steps = document.querySelectorAll('.progress-step');
+        
+        // Réinitialiser toutes les étapes
+        steps.forEach(step => step.classList.remove('active'));
+        
+        // Déterminer l'étape active en fonction de la complétude
+        let activeStep = 1;
+        
+        const lat = document.getElementById('latitude').value;
+        const lng = document.getElementById('longitude').value;
+        const adresse = document.getElementById('adresse').value;
+        
+        if (lat && lng && adresse) {
+            activeStep = 2;
+        }
+        
+        const titre = document.getElementById('titre').value.trim();
+        const description = document.getElementById('description').value.trim();
+        const departement = document.getElementById('departementId').value;
+        
+        if (titre && description && departement) {
+            activeStep = 3;
+        }
+        
+        // Activer les étapes jusqu'à l'étape active
+        for (let i = 0; i < activeStep; i++) {
+            if (steps[i]) {
+                steps[i].classList.add('active');
+            }
+        }
+    }
+    
+    // Afficher un aperçu
+    function showPreview() {
+        const modalHtml = `
+            <div class="modal fade" id="previewModal" tabindex="-1">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header bg-primary text-white">
+                            <h5 class="modal-title">
+                                <i class="fas fa-eye me-2"></i>Aperçu du signalement
+                            </h5>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <h6><i class="fas fa-map-marked-alt me-2"></i>Localisation</h6>
+                                    <p id="previewAddress" class="text-muted"></p>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <h6><i class="fas fa-building me-2"></i>Département</h6>
+                                    <p id="previewDepartement" class="text-muted"></p>
+                                </div>
+                                <div class="col-md-12 mb-3">
+                                    <h6><i class="fas fa-heading me-2"></i>Titre</h6>
+                                    <p id="previewTitre" class="fw-semibold"></p>
+                                </div>
+                                <div class="col-md-12 mb-3">
+                                    <h6><i class="fas fa-align-left me-2"></i>Description</h6>
+                                    <div id="previewDescription" class="text-muted"></div>
+                                </div>
+                                <div class="col-md-12 mb-3">
+                                    <h6><i class="fas fa-camera me-2"></i>Photos</h6>
+                                    <div id="previewPhotos" class="d-flex flex-wrap"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                <i class="fas fa-edit me-2"></i>Modifier
+                            </button>
+                            <button type="button" class="btn btn-primary" id="confirmSubmitBtn">
+                                <i class="fas fa-paper-plane me-2"></i>Confirmer l'envoi
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        // Ajouter la modal au DOM
+        const modalContainer = document.createElement('div');
+        modalContainer.innerHTML = modalHtml;
+        document.body.appendChild(modalContainer);
+        
+        // Remplir les données de prévisualisation
+        document.getElementById('previewAddress').textContent = 
+            document.getElementById('adresse').value || 'Non spécifié';
+        
+        const departementSelect = document.getElementById('departementId');
+        document.getElementById('previewDepartement').textContent = 
+            departementSelect.options[departementSelect.selectedIndex].text || 'Non spécifié';
+        
+        document.getElementById('previewTitre').textContent = 
+            document.getElementById('titre').value || 'Non spécifié';
+        
+        document.getElementById('previewDescription').textContent = 
+            document.getElementById('description').value || 'Non spécifié';
+        
+        // Prévisualiser les photos
+        const photoPreview = document.getElementById('photoPreview');
+        const previewPhotos = document.getElementById('previewPhotos');
+        
+        if (photoPreview.children.length > 0) {
+            Array.from(photoPreview.children).forEach(container => {
+                const img = container.querySelector('img');
+                if (img) {
+                    const clone = img.cloneNode(true);
+                    clone.className = 'photo-preview me-2 mb-2';
+                    previewPhotos.appendChild(clone);
+                }
+            });
+        } else {
+            previewPhotos.innerHTML = '<span class="text-muted">Aucune photo</span>';
+        }
+        
+        // Afficher la modal
+        const modal = new bootstrap.Modal(document.getElementById('previewModal'));
+        modal.show();
+        
+        // Gérer la confirmation
+        document.getElementById('confirmSubmitBtn').addEventListener('click', function() {
+            document.getElementById('incidentForm').submit();
+        });
+        
+        // Nettoyer après fermeture
+        document.getElementById('previewModal').addEventListener('hidden.bs.modal', function() {
+            modalContainer.remove();
+        });
+    }
+    
+    // Afficher un toast
+    function showToast(message, type = 'info') {
+        const toastHtml = `
+            <div class="toast align-items-center text-bg-${type === 'error' ? 'danger' : type} border-0" role="alert">
+                <div class="d-flex">
+                    <div class="toast-body">
+                        <i class="fas fa-${type === 'success' ? 'check-circle' : 
+                                          type === 'error' ? 'exclamation-triangle' : 
+                                          type === 'warning' ? 'exclamation-circle' : 'info-circle'} me-2"></i>
+                        ${message}
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>
+            </div>
+        `;
+        
+        const toastContainer = document.createElement('div');
+        toastContainer.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+        toastContainer.innerHTML = toastHtml;
+        document.body.appendChild(toastContainer);
+        
+        const toastElement = toastContainer.querySelector('.toast');
+        const toast = new bootstrap.Toast(toastElement, { delay: 3000 });
+        toast.show();
+        
+        toastElement.addEventListener('hidden.bs.toast', function() {
+            toastContainer.remove();
+        });
+    }
+    
+    // Mettre à jour l'indicateur de progression à chaque changement
+    ['latitude', 'longitude', 'adresse', 'titre', 'description', 'departementId', 'photos'].forEach(id => {
+        const element = document.getElementById(id);
+        if (element) {
+            element.addEventListener('change', updateProgressIndicator);
+            element.addEventListener('input', updateProgressIndicator);
+        }
+    });
+    </script>
+</body>
+</html>

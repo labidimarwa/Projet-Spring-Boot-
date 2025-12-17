@@ -21,5 +21,7 @@ public class Citoyen extends Utilisateur {
     private List<DeclarationIncident> declarations = new ArrayList<>();
     
     
-    
+    public String getNomComplet() {
+        return getPrenom() + " " + getNom();
+    }
 }

@@ -3,11 +3,13 @@ package com.smartcity.incident_management.services.citoyen;
 import com.smartcity.incident_management.dto.CitoyenInscriptionDTO;
 import com.smartcity.incident_management.entities.Citoyen;
 import com.smartcity.incident_management.entities.Municipalite;
+import com.smartcity.incident_management.repository.CitoyenRepository;
 import com.smartcity.incident_management.repository.MunicipaliteRepository;
 import com.smartcity.incident_management.services.utilisateur.UtilisateurService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
@@ -16,10 +18,10 @@ public class CitoyenServiceImpl implements CitoyenService {
     private final UtilisateurService utilisateurService;
     private final MunicipaliteRepository municipaliteRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CitoyenRepository citoyenRepository; // Ajoutez cette ligne
 
     @Override
     public void inscrireCitoyen(CitoyenInscriptionDTO dto) {
-
         if (utilisateurService.emailExists(dto.getEmail())) {
             throw new RuntimeException("Email déjà utilisé");
         }
@@ -36,5 +38,15 @@ public class CitoyenServiceImpl implements CitoyenService {
         citoyen.setMunicipaliteResidence(municipalite);
 
         utilisateurService.save(citoyen);
+    }
+
+    @Override
+    public Optional<Citoyen> findByEmail(String email) {
+        return citoyenRepository.findByEmailIgnoreCase(email);
+    }
+
+    @Override
+    public Optional<Citoyen> findById(String id) {
+        return citoyenRepository.findById(id);
     }
 }

@@ -33,7 +33,11 @@ public class Photo {
     @Column(nullable = false)
     private LocalDateTime dateUpload = LocalDateTime.now();
     
+    // Correction : Utiliser @JoinColumns pour la clé composite
     @ManyToOne
-    @JoinColumn(name = "incident_id", nullable = false)
-    private Incident incident;
+    @JoinColumns({
+        @JoinColumn(name = "citoyen_id", referencedColumnName = "citoyen_id"),
+        @JoinColumn(name = "incident_id", referencedColumnName = "incident_id")
+    })
+    private DeclarationIncident declaration;
 }

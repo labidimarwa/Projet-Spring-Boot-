@@ -30,6 +30,8 @@ public interface DepartementRepository extends JpaRepository<Departement, String
     
     @Query("SELECT COUNT(i) FROM Incident i")
     long countTotalIncidents();
+
+
     
     @Query("SELECT d.nom, COUNT(a) as agentCount FROM Departement d LEFT JOIN d.agents a " +
            "GROUP BY d.id, d.nom ORDER BY agentCount DESC LIMIT :limit")
@@ -52,4 +54,6 @@ public interface DepartementRepository extends JpaRepository<Departement, String
     
     @Query("SELECT COUNT(i) FROM Incident i WHERE i.departement.id = :departementId")
     long countIncidentsByDepartementId(@Param("departementId") String departementId);
+    
+    List<Departement> findAll();
 }

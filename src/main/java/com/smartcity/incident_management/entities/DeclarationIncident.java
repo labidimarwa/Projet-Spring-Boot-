@@ -6,6 +6,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 @Getter
@@ -28,6 +30,24 @@ public class DeclarationIncident {
     @Column(nullable = false)
     private LocalDateTime dateDeclaration = LocalDateTime.now();
     
+    @Column(length = 500)
+    private String commentaire; // Commentaire optionnel du citoyen
+    
+    
+    @Column(nullable = false)
+    private String titre;
+    
+    @Column(nullable = false, length = 2000)
+    private String description;
+    
+    
+    
+    
+    
+    
+    
+    
+    
     @ManyToOne
     @JoinColumn(name = "citoyen_id", insertable = false, updatable = false)
     private Citoyen declarant;
@@ -36,12 +56,22 @@ public class DeclarationIncident {
     @JoinColumn(name = "incident_id", insertable = false, updatable = false)
     private Incident incident;
     
+    // AJOUTER CETTE RELATION
+    @OneToMany(mappedBy = "declaration", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<Photo> photos = new ArrayList<>();
+    
     // Constructeurs
     public DeclarationIncident(Citoyen declarant, Incident incident) {
         this.citoyenId = declarant.getId();
         this.incidentId = incident.getId();
         this.declarant = declarant;
         this.incident = incident;
+    }
+    
+    // Méthode pour ajouter une photo
+    public void ajouterPhoto(Photo photo) {
+        photo.setDeclaration(this);
+        this.photos.add(photo);
     }
     
     @Override

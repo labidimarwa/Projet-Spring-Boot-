@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head}">
+    <title>Détails du Signalement</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        #detailMap {
+            height: 300px;
+            border-radius: 8px;
+        }
+        .timeline {
+            position: relative;
+            padding-left: 30px;
+        }
+        .timeline:before {
+            content: '';
+            position: absolute;
+            left: 10px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background-color: #e9ecef;
+        }
+        .timeline-item {
+            position: relative;
+            margin-bottom: 20px;
+        }
+        .timeline-item:before {
+            content: '';
+            position: absolute;
+            left: -23px;
+            top: 5px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #6c757d;
+        }
+        .timeline-item.active:before {
+            background-color: #007bff;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+        <div th:replace="~{fragments/appbar :: appbar}"></div>
+
+        <div class="main-content">
+            <!-- En-tête -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h2 class="mb-1">
+                        <i class="fas fa-flag me-2"></i>
+                        Détails du Signalement
+                    </h2>
+                    <p class="text-muted mb-0">
+                        Référence: <strong th:text="'#' + ${#strings.substring(declaration.incidentId, 0, 8)}"></strong>
+                    </p>
+                </div>
+                <a th:href="@{/citoyen/declarations}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-2"></i>Retour
+                </a>
+            </div>
+
+            <!-- Carte de localisation -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5 class="mb-0"><i class="fas fa-map-marked-alt me-2"></i>Localisation</h5>
+                </div>
+                <div class="card-body">
+                    <div id="detailMap"></div>
+                    <div class="mt-3">
+                        <p class="mb-1">
+                            <i class="fas fa-map-marker-alt text-danger me-2"></i>
+                            <strong>Adresse:</strong> 
+                            <span th:text="${declaration.adresse}"></span>
+                        </p>
+                        <p class="mb-0">
+                            <i class="fas fa-location-dot me-2"></i>
+                            <strong>Coordonnées:</strong> 
+                            <span th:text="${declaration.latitude} + ', ' + ${declaration.longitude}"></span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <!-- Informations principales -->
+                <div class="col-md-8">
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Informations</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <p class="mb-2">
+                                        <strong>Titre:</strong><br>
+                                        <span th:text="${declaration.titre}"></span>
+                                    </p>
+                                </div>
+                                <div class="col-md-6">
+                                    <p class="mb-2">
+                                        <strong>Département:</strong><br>
+                                        <span th:text="${declaration.departementNom}"></span>
+                                    </p>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-3">
+                                <strong>Description:</strong>
+                                <p class="mt-1" th:text="${declaration.description}"></p>
+                            </div>
+                            
+                            <div th:if="${declaration.commentaire}" class="mb-3">
+                                <strong>Votre commentaire:</strong>
+                                <p class="mt-1" th:text="${declaration.commentaire}"></p>
+                            </div>
+                            
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <p class="mb-2">
+                                        <strong>Statut:</strong><br>
+                                        <span th:classappend="'badge ' + ${declaration.statut.name() == 'SIGNALE' ? 'bg-primary' : 
+                                                                           declaration.statut.name() == 'PRIS_EN_CHARGE' ? 'bg-warning' :
+                                                                           declaration.statut.name() == 'EN_RESOLUTION' ? 'bg-info' :
+                                                                           declaration.statut.name() == 'RESOLU' ? 'bg-success' : 'bg-secondary'}"
+                                              class="badge"
+                                              th:text="${declaration.statut}">
+                                        </span>
+                                    </p>
+                                </div>
+                                <div class="col-md-4">
+                                    <p class="mb-2">
+                                        <strong>Priorité:</strong><br>
+                                        <span th:classappend="'badge ' + ${declaration.priorite.name() == 'URGENTE' ? 'bg-danger' :
+                                                                              declaration.priorite.name() == 'HAUTE' ? 'bg-warning' :
+                                                                              declaration.priorite.name() == 'MOYENNE' ? 'bg-info' : 'bg-secondary'}"
+                                              class="badge"
+                                              th:text="${declaration.priorite}">
+                                        </span>
+                                    </p>
+                                </div>
+                                <div class="col-md-4">
+                                    <p class="mb-2">
+                                        <strong>Nombre de signalements:</strong><br>
+                                        <span th:text="${declaration.nombreDeclarations}"></span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Timeline et métadonnées -->
+                <div class="col-md-4">
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h5 class="mb-0"><i class="fas fa-history me-2"></i>Historique</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="timeline">
+                                <div class="timeline-item active">
+                                    <strong>Signalement créé</strong>
+                                    <div class="text-muted small">
+                                        <i class="fas fa-calendar me-1"></i>
+                                        <span th:text="${#temporals.format(declaration.dateDeclaration, 'dd/MM/yyyy HH:mm')}"></span>
+                                    </div>
+                                </div>
+                                
+                                <div th:if="${declaration.estRegroupe}" class="timeline-item">
+                                    <strong>Signalement regroupé</strong>
+                                    <div class="text-muted small">
+                                        <i class="fas fa-link me-1"></i>
+                                        Regroupé avec d'autres signalements similaires
+                                    </div>
+                                </div>
+                                
+                                <div class="timeline-item">
+                                    <strong>Dernière mise à jour</strong>
+                                    <div class="text-muted small">
+                                        <i class="fas fa-sync me-1"></i>
+                                        <span th:text="${#temporals.format(declaration.dateDeclaration, 'dd/MM/yyyy HH:mm')}"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Photos -->
+                    <div th:if="${declaration.photos}" class="card">
+                        <div class="card-header">
+                            <h5 class="mb-0">
+                                <i class="fas fa-camera me-2"></i>
+                                Photos (<span th:text="${#lists.size(declaration.photos)}"></span>)
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="d-flex flex-wrap">
+                                <img th:each="photo : ${declaration.photos}" 
+                                     th:src="${photo.url}" 
+                                     th:alt="${photo.nomFichier}"
+                                     class="photo-preview me-2 mb-2"
+                                     data-bs-toggle="modal" 
+                                     data-bs-target="#photoModal"
+                                     th:attr="data-photo-src=${photo.url}">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Photo -->
+    <div class="modal fade" id="photoModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Photo du signalement</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body text-center">
+                    <img id="modalPhotoImg" src="" class="img-fluid" style="max-height: 70vh;">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.comleaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Initialiser la carte de détail
+        const lat = [[${declaration.latitude}]];
+        const lng = [[${declaration.longitude}]];
+        
+        const map = L.map('detailMap').setView([lat, lng], 15);
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+        
+        L.marker([lat, lng]).addTo(map)
+            .bindPopup('Localisation du signalement')
+            .openPopup();
+        
+        // Gestion des photos
+        const photoModal = document.getElementById('photoModal');
+        const modalImg = document.getElementById('modalPhotoImg');
+        
+        if (photoModal) {
+            photoModal.addEventListener('show.bs.modal', function(event) {
+                const button = event.relatedTarget;
+                const photoSrc = button.getAttribute('data-photo-src');
+                modalImg.src = photoSrc;
+            });
+        }
+    });
+    </script>
+</body>
+</html>

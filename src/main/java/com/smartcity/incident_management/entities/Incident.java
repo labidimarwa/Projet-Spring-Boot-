@@ -8,7 +8,6 @@ import lombok.Setter;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-
 import com.smartcity.incident_management.enums.PrioriteIncident;
 import com.smartcity.incident_management.enums.StatutIncident;
 
@@ -23,11 +22,7 @@ public class Incident {
     @GeneratedValue(strategy = GenerationType.UUID)
     private String id;
     
-    @Column(nullable = false)
-    private String titre;
-    
-    @Column(nullable = false, length = 2000)
-    private String description;
+
     
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -45,6 +40,8 @@ public class Incident {
     
     @Column(nullable = false)
     private Double longitude;
+    
+    
     
     @Column(nullable = false)
     private LocalDateTime dateCreation = LocalDateTime.now();
@@ -71,8 +68,8 @@ public class Incident {
     @JoinColumn(name = "departement_id", nullable = false)
     private Departement departement;
     
-    @OneToMany(mappedBy = "incident", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<Photo> photos = new ArrayList<>();
+    private int affecteMunicipalite ;
+
     
     @OneToMany(mappedBy = "incident", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<DeclarationIncident> declarations = new ArrayList<>();
@@ -92,8 +89,7 @@ public class Incident {
                 this.declarations.add(declaration);
             }
             
-            // Transférer les photos
-            this.photos.addAll(incidentSimilaire.getPhotos());
+  
             
             // Mettre à jour le compteur
             this.nombreDeclarations += incidentSimilaire.getNombreDeclarations();
@@ -131,4 +127,36 @@ public class Incident {
         this.dateDerniereDeclaration = LocalDateTime.now();
         ajusterPrioriteSelonDeclarations();
     }
+    
+    
+    public List<Photo> getAllPhotos() {
+        List<Photo> allPhotos = new ArrayList<>();
+        for (DeclarationIncident declaration : this.declarations) {
+            allPhotos.addAll(declaration.getPhotos());
+        }
+        return allPhotos;
+    }
+    
+    // Méthode pour obtenir les photos d'un citoyen spécifique
+    public List<Photo> getPhotosByCitoyen(Citoyen citoyen) {
+        List<Photo> photosCitoyen = new ArrayList<>();
+        for (DeclarationIncident declaration : this.declarations) {
+            if (declaration.getDeclarant().equals(citoyen)) {
+                photosCitoyen.addAll(declaration.getPhotos());
+            }
+        }
+        return photosCitoyen;
+    }
+    
+    public String getTitre() {
+        if (this.declarations != null && !this.declarations.isEmpty()) {
+            DeclarationIncident premiereDeclaration = this.declarations.get(0);
+            if (premiereDeclaration != null && premiereDeclaration.getTitre() != null) {
+                return premiereDeclaration.getTitre();
+            }
+        }
+        return "Incident #" + this.getId().substring(0, 8);
+    }
+    
+    
 }
