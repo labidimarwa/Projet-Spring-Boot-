@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head}">
+    <title>Affecter un Incident</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        #map {
+            height: 400px;
+            border-radius: 8px;
+            border: 2px solid #dee2e6;
+        }
+        .recommendation-card {
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .recommendation-card:hover {
+            border-color: #0d6efd;
+            transform: translateY(-2px);
+        }
+        .recommendation-card.selected {
+            border-color: #28a745;
+            background-color: rgba(40, 167, 69, 0.05);
+        }
+        .distance-badge {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        .score-badge {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+        }
+        .option-tabs .nav-link {
+            font-weight: 500;
+            padding: 10px 20px;
+        }
+        .municipalite-option {
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .municipalite-option:hover {
+            background-color: #f8f9fa;
+            border-color: #adb5bd;
+        }
+        .municipalite-option.selected {
+            border-color: #0d6efd;
+            background-color: rgba(13, 110, 253, 0.05);
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+        <div th:replace="~{fragments/appbar :: appbar}"></div>
+
+        <div class="main-content">
+            <!-- En-tête -->
+            <div class="mb-4">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h2 class="mb-1"><i class="fas fa-user-tag me-2"></i>Affecter un Incident</h2>
+                        <p class="text-muted mb-0">
+                            Affecter l'incident à une municipalité
+                        </p>
+                    </div>
+                    <a th:href="@{/superAdmin/incidents/{id}(id=${incident.id})}" 
+                       class="btn btn-outline-secondary">
+                        <i class="fas fa-arrow-left me-2"></i>Retour aux détails
+                    </a>
+                </div>
+                
+                <!-- Informations de l'incident -->
+                <div class="card mt-3">
+                    <div class="card-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <h5 th:text="${incident.titre}"></h5>
+                                <p class="mb-1">
+                                    <i class="fas fa-map-marker-alt text-danger me-1"></i>
+                                    <span th:text="${incident.adresse}"></span>
+                                </p>
+                                <small class="text-muted">
+                                    Coordonnées: [[${incident.latitude}]], [[${incident.longitude}]]
+                                </small>
+                            </div>
+                            <div class="col-md-3">
+                                <small class="text-muted d-block">Statut</small>
+                                <span class="badge" 
+                                      th:classappend="'bg-' + ${T(com.smartcity.incident_management.enums.StatutIncident).getCssClass(incident.statut)}">
+                                    [[${incident.statut}]]
+                                </span>
+                            </div>
+                            <div class="col-md-3">
+                                <small class="text-muted d-block">Priorité</small>
+                                <span class="priority-badge" 
+                                      th:classappend="'priority-' + ${incident.priorite.toString().toLowerCase()}">
+                                    [[${incident.priorite}]]
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Formulaire d'affectation -->
+            <div class="card">
+                <div class="card-body">
+                    <form th:action="@{/superAdmin/incidents/{id}/affecter(id=${incident.id})}" 
+                          method="post"
+                          th:object="${affectationDTO}">
+                        
+                        <!-- Options d'affectation -->
+                        <div class="mb-4">
+                            <h5 class="mb-3"><i class="fas fa-cogs me-2"></i>Options d'affectation</h5>
+                            
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="card h-100">
+                                        <div class="card-body text-center">
+                                            <i class="fas fa-bolt fa-3x text-primary mb-3"></i>
+                                            <h5>Affectation Automatique</h5>
+                                            <p class="text-muted">
+                                                L'incident sera affecté à la municipalité la plus proche
+                                            </p>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="radio" 
+                                                       name="autoAffectation" 
+                                                       id="autoAffect" 
+                                                       value="true"
+                                                       th:field="*{autoAffectation}"
+                                                       checked>
+                                                <label class="form-check-label" for="autoAffect">
+                                                    <strong>Utiliser l'affectation automatique</strong>
+                                                </label>
+                                            </div>
+                                            <div class="mt-3">
+                                                <small class="text-muted">
+                                                    <i class="fas fa-info-circle me-1"></i>
+                                                    Basé sur la distance et la capacité des municipalités
+                                                </small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="col-md-6">
+                                    <div class="card h-100">
+                                        <div class="card-body text-center">
+                                            <i class="fas fa-hand-pointer fa-3x text-primary mb-3"></i>
+                                            <h5>Affectation Manuelle</h5>
+                                            <p class="text-muted">
+                                                Choisissez manuellement la municipalité
+                                            </p>
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="radio" 
+                                                       name="autoAffectation" 
+                                                       id="manualAffect" 
+                                                       value="false"
+                                                       th:field="*{autoAffectation}">
+                                                <label class="form-check-label" for="manualAffect">
+                                                    <strong>Choisir manuellement</strong>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section: Recommandations (visible si auto-affectation) -->
+                        <div id="autoAffectSection" th:if="${recommendations != null}">
+                            <h5 class="mb-3"><i class="fas fa-star me-2"></i>Recommandations</h5>
+                            <p class="text-muted mb-3">
+                                <i class="fas fa-info-circle me-1"></i>
+                                Les municipalités sont classées par proximité et capacité
+                            </p>
+                            
+                            <div class="row">
+                                <div class="col-md-7">
+                                    <div id="recommendationsList">
+                                        <div th:each="rec, iter : ${recommendations}" 
+                                             class="recommendation-card p-3"
+                                             onclick="selectRecommendation([[${iter.index}]])"
+                                             id="rec-[[${iter.index}]]">
+                                            <div class="d-flex justify-content-between align-items-start">
+                                                <div>
+                                                    <h6 class="mb-1">
+                                                        <span class="badge bg-primary me-2">#[[${iter.index + 1}]]</span>
+                                                        [[${rec.municipalite.nom}]]
+                                                    </h6>
+                                                    <p class="mb-1">
+                                                        <i class="fas fa-map-marker-alt text-danger me-1"></i>
+                                                        [[${rec.municipalite.adresse}]]
+                                                    </p>
+                                                    <small class="text-muted">
+                                                        [[${rec.municipalite.gouvernorat.nom}]]
+                                                    </small>
+                                                </div>
+                                                <div class="text-end">
+                                                    <div class="distance-badge mb-2">
+                                                        [[${#numbers.formatDecimal(rec.distance, 1, 2)}]] km
+                                                    </div>
+                                                    <div class="score-badge">
+                                                        Score: [[${#numbers.formatDecimal(rec.score, 0, 0)}]]
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="mt-2">
+                                                <small class="text-muted">
+                                                    <i class="fas fa-user-tie me-1"></i>
+                                                    <span th:text="${rec.municipalite.agents != null ? rec.municipalite.agents.size() : 0}"></span> agents
+                                                </small>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="alert alert-info mt-3">
+                                        <i class="fas fa-lightbulb me-2"></i>
+                                        <strong>Conseil:</strong> La municipalité <span id="selectedMunicipaliteName" class="fw-bold"></span> 
+                                        est recommandée pour cet incident.
+                                    </div>
+                                </div>
+                                
+                                <div class="col-md-5">
+                                    <!-- Carte de visualisation -->
+                                    <div class="card">
+                                        <div class="card-header bg-light">
+                                            <h6 class="mb-0"><i class="fas fa-map me-2"></i>Visualisation</h6>
+                                        </div>
+                                        <div class="card-body p-3">
+                                            <div id="map"></div>
+                                            <small class="text-muted mt-2 d-block">
+                                                <i class="fas fa-info-circle me-1"></i>
+                                                Carte montrant l'incident et les municipalités recommandées
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Section: Choix manuel (visible si manuel) -->
+                        <div id="manualAffectSection" style="display: none;">
+                            <h5 class="mb-3"><i class="fas fa-list me-2"></i>Liste des Municipalités</h5>
+                            
+                            <div class="mb-3">
+                                <div class="input-group">
+                                    <input type="text" 
+                                           class="form-control" 
+                                           id="searchMunicipalite" 
+                                           placeholder="Rechercher une municipalité...">
+                                    <button class="btn btn-outline-secondary" type="button">
+                                        <i class="fas fa-search"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <div id="municipalitesList">
+                                <div th:each="mun : ${municipalites}" 
+                                     class="municipalite-option"
+                                     onclick="selectMunicipalite('[[${mun.id}]]', '[[${mun.nom}]]')"
+                                     id="mun-[[${mun.id}]]">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <div>
+                                            <h6 class="mb-1">[[${mun.nom}]]</h6>
+                                            <p class="mb-1">
+                                                <i class="fas fa-map-marker-alt text-danger me-1"></i>
+                                                [[${mun.adresse}]]
+                                            </p>
+                                            <small class="text-muted">
+                                                [[${mun.gouvernorat.nom}]]
+                                            </small>
+                                        </div>
+                                        <div>
+                                            <small class="text-muted">
+                                                <i class="fas fa-user-tie me-1"></i>
+                                                <span th:text="${mun.agents != null ? mun.agents.size() : 0}"></span> agents
+                                            </small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Champ caché pour l'ID de la municipalité sélectionnée -->
+                            <input type="hidden" 
+                                   th:field="*{municipaliteId}" 
+                                   id="selectedMunicipaliteId">
+                        </div>
+
+                        <!-- Commentaire -->
+                        <div class="mb-4">
+                            <label for="commentaire" class="form-label">
+                                <i class="fas fa-comment me-1"></i>Commentaire (optionnel)
+                            </label>
+                            <textarea th:field="*{commentaire}" 
+                                      class="form-control" 
+                                      id="commentaire"
+                                      rows="3"
+                                      placeholder="Ajoutez un commentaire pour cette affectation..."></textarea>
+                        </div>
+
+                        <!-- Boutons -->
+                        <div class="d-flex justify-content-between pt-3 border-top">
+                            <a th:href="@{/superAdmin/incidents}" class="btn btn-outline-secondary">
+                                <i class="fas fa-times me-2"></i>Annuler
+                            </a>
+                            <div>
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-user-tag me-2"></i>Confirmer l'affectation
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+    // Variables globales
+    var map;
+    var incidentMarker;
+    var municipaliteMarkers = [];
+    var selectedRecommendationIndex = 0;
+    var selectedMunicipaliteId = null;
+    
+    // Initialisation
+    document.addEventListener('DOMContentLoaded', function() {
+        initMap();
+        setupAffectationOptions();
+        setupSearch();
+        
+        // Sélectionner la première recommandation par défaut
+        if (document.querySelector('.recommendation-card')) {
+            selectRecommendation(0);
+        }
+    });
+    
+    // Initialiser la carte
+    function initMap() {
+        // Coordonnées de l'incident
+        const incidentLat = [[${incident.latitude}]];
+        const incidentLng = [[${incident.longitude}]];
+        
+        // Initialiser la carte centrée sur l'incident
+        map = L.map('map').setView([incidentLat, incidentLng], 12);
+        
+        // Ajouter la couche OpenStreetMap
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+        
+        // Ajouter le marqueur de l'incident
+        const incidentIcon = L.divIcon({
+            html: '<i class="fas fa-exclamation-triangle fa-2x text-danger"></i>',
+            iconSize: [40, 40],
+            iconAnchor: [20, 40],
+            className: 'incident-marker'
+        });
+        
+        incidentMarker = L.marker([incidentLat, incidentLng], {
+            icon: incidentIcon,
+            title: 'Incident: [[${incident.titre}]]'
+        }).addTo(map);
+        
+        incidentMarker.bindPopup(`
+            <div class="popup-content">
+                <h6 class="fw-bold">Incident</h6>
+                <p class="mb-1">[[${incident.titre}]]</p>
+                <small class="text-muted">[[${incident.adresse}]]</small>
+            </div>
+        `);
+        
+        // Ajouter les marqueurs des municipalités recommandées
+        const recommendations = [[${#json.serialize(recommendations)}]];
+        if (recommendations && recommendations.length > 0) {
+            recommendations.forEach((rec, index) => {
+                const municipalite = rec.municipalite;
+                const distance = rec.distance;
+                
+                const municipaliteIcon = L.divIcon({
+                    html: `<div class="municipalite-marker">
+                             <i class="fas fa-city fa-2x" style="color: ${getColorByIndex(index)}"></i>
+                             <div class="marker-number">${index + 1}</div>
+                           </div>`,
+                    iconSize: [40, 40],
+                    iconAnchor: [20, 40],
+                    className: 'municipalite-marker-container'
+                });
+                
+                const marker = L.marker([municipalite.latitude, municipalite.longitude], {
+                    icon: municipaliteIcon,
+                    title: `${municipalite.nom} (${distance.toFixed(1)} km)`
+                }).addTo(map);
+                
+                marker.bindPopup(`
+                    <div class="popup-content">
+                        <h6 class="fw-bold">${municipalite.nom}</h6>
+                        <p class="mb-1">${municipalite.adresse}</p>
+                        <small class="text-muted">Distance: ${distance.toFixed(1)} km</small>
+                        <br>
+                        <small class="text-muted">Score: ${rec.score.toFixed(0)}</small>
+                    </div>
+                `);
+                
+                municipaliteMarkers.push(marker);
+            });
+            
+            // Ajuster la vue pour inclure tous les marqueurs
+            const group = new L.featureGroup([incidentMarker, ...municipaliteMarkers]);
+            map.fitBounds(group.getBounds().pad(0.1));
+        }
+    }
+    
+    // Obtenir une couleur par index
+    function getColorByIndex(index) {
+        const colors = ['#0d6efd', '#28a745', '#ffc107', '#dc3545', '#6f42c1'];
+        return colors[index % colors.length];
+    }
+    
+    // Configuration des options d'affectation
+    function setupAffectationOptions() {
+        const autoAffectRadio = document.getElementById('autoAffect');
+        const manualAffectRadio = document.getElementById('manualAffect');
+        const autoSection = document.getElementById('autoAffectSection');
+        const manualSection = document.getElementById('manualAffectSection');
+        
+        // Événements sur les boutons radio
+        autoAffectRadio.addEventListener('change', function() {
+            if (this.checked) {
+                autoSection.style.display = 'block';
+                manualSection.style.display = 'none';
+                document.getElementById('selectedMunicipaliteId').value = '';
+            }
+        });
+        
+        manualAffectRadio.addEventListener('change', function() {
+            if (this.checked) {
+                autoSection.style.display = 'none';
+                manualSection.style.display = 'block';
+                document.getElementById('selectedMunicipaliteId').value = selectedMunicipaliteId || '';
+            }
+        });
+        
+        // Initialiser l'état
+        if (autoAffectRadio.checked) {
+            autoSection.style.display = 'block';
+            manualSection.style.display = 'none';
+        } else {
+            autoSection.style.display = 'none';
+            manualSection.style.display = 'block';
+        }
+    }
+    
+    // Sélectionner une recommandation
+    function selectRecommendation(index) {
+        // Retirer la sélection précédente
+        document.querySelectorAll('.recommendation-card').forEach(card => {
+            card.classList.remove('selected');
+        });
+        
+        // Ajouter la sélection
+        const card = document.getElementById('rec-' + index);
+        card.classList.add('selected');
+        
+        // Mettre à jour l'affichage
+        const recommendations = [[${#json.serialize(recommendations)}]];
+        if (recommendations && recommendations[index]) {
+            const rec = recommendations[index];
+            document.getElementById('selectedMunicipaliteName').textContent = rec.municipalite.nom;
+            
+            // Centrer la carte sur cette municipalité
+            if (municipaliteMarkers[index]) {
+                map.setView([rec.municipalite.latitude, rec.municipalite.longitude], 13);
+                municipaliteMarkers[index].openPopup();
+            }
+        }
+        
+        selectedRecommendationIndex = index;
+    }
+    
+    // Sélectionner une municipalité manuellement
+    function selectMunicipalite(id, nom) {
+        // Retirer la sélection précédente
+        document.querySelectorAll('.municipalite-option').forEach(option => {
+            option.classList.remove('selected');
+        });
+        
+        // Ajouter la sélection
+        const option = document.getElementById('mun-' + id);
+        option.classList.add('selected');
+        
+        // Mettre à jour le champ caché
+        document.getElementById('selectedMunicipaliteId').value = id;
+        selectedMunicipaliteId = id;
+    }
+    
+    // Configuration de la recherche
+    function setupSearch() {
+        const searchInput = document.getElementById('searchMunicipalite');
+        if (!searchInput) return;
+        
+        searchInput.addEventListener('input', function() {
+            const query = this.value.toLowerCase();
+            
+            document.querySelectorAll('.municipalite-option').forEach(option => {
+                const text = option.textContent.toLowerCase();
+                if (text.includes(query)) {
+                    option.style.display = 'block';
+                } else {
+                    option.style.display = 'none';
+                }
+            });
+        });
+    }
+    
+    // Validation du formulaire
+    document.querySelector('form').addEventListener('submit', function(event) {
+        const autoAffect = document.getElementById('autoAffect').checked;
+        const manualAffect = document.getElementById('manualAffect').checked;
+        
+        if (manualAffect && !selectedMunicipaliteId) {
+            event.preventDefault();
+            alert('Veuillez sélectionner une municipalité');
+            return false;
+        }
+        
+        return true;
+    });
+    </script>
+</body>
+</html>

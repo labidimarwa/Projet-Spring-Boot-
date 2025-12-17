@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head}">
+    <title>Détail de l'Incident</title>
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        #incidentMap {
+            height: 300px;
+            border-radius: 8px;
+        }
+        .photo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .photo-item {
+            position: relative;
+            border-radius: 8px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        .photo-item img {
+            width: 100%;
+            height: 150px;
+            object-fit: cover;
+            transition: transform 0.3s ease;
+        }
+        .photo-item:hover img {
+            transform: scale(1.05);
+        }
+        .timeline {
+            position: relative;
+            padding-left: 30px;
+        }
+        .timeline::before {
+            content: '';
+            position: absolute;
+            left: 15px;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background-color: #dee2e6;
+        }
+        .timeline-item {
+            position: relative;
+            margin-bottom: 20px;
+        }
+        .timeline-item::before {
+            content: '';
+            position: absolute;
+            left: -25px;
+            top: 5px;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #0d6efd;
+            border: 2px solid white;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+        <div th:replace="~{fragments/appbar :: appbar}"></div>
+
+        <div class="main-content">
+            <!-- En-tête avec actions -->
+            <div class="mb-4">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h2 class="mb-1"><i class="fas fa-exclamation-triangle me-2"></i>Détail de l'Incident</h2>
+                        <p class="text-muted mb-0">
+                            ID: <code th:text="${incident.id}"></code>
+                        </p>
+                    </div>
+                    <div>
+                        <a th:href="@{/superAdmin/incidents}" class="btn btn-outline-secondary me-2">
+                            <i class="fas fa-arrow-left me-2"></i>Retour à la liste
+                        </a>
+                        
+                        <div th:if="${incident.affecteMunicipalite == 0}">
+                            <a th:href="@{/superAdmin/incidents/{id}/affecter(id=${incident.id})}" 
+                               class="btn btn-primary">
+                                <i class="fas fa-user-tag me-2"></i>Affecter
+                            </a>
+                        </div>
+                        
+                        <div th:if="${incident.affecteMunicipalite == 1}">
+                            <button class="btn btn-warning"
+                                    onclick="desaffecterIncident()">
+                                <i class="fas fa-user-times me-2"></i>Désaffecter
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Messages flash -->
+            <div th:if="${param.error == 'dejaAffecte'}" class="alert alert-warning">
+                <i class="fas fa-exclamation-triangle me-2"></i>
+                Cet incident est déjà affecté à une municipalité.
+            </div>
+
+            <!-- Grille d'informations -->
+            <div class="row">
+                <!-- Informations principales -->
+                <div class="col-md-8">
+                    <div class="card mb-4">
+                        <div class="card-header bg-light">
+                            <h5 class="mb-0"><i class="fas fa-info-circle me-2"></i>Informations Générales</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-semibold">Titre</label>
+                                    <p th:text="${incident.titre}" class="form-control-plaintext"></p>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-semibold">Département</label>
+                                    <p th:text="${incident.departement.nom}" class="form-control-plaintext"></p>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-semibold">Statut</label>
+                                    <div>
+                                        <span class="badge" 
+                                              th:classappend="'bg-' + ${T(com.smartcity.incident_management.enums.StatutIncident).getCssClass(incident.statut)}">
+                                            [[${incident.statut}]]
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-semibold">Priorité</label>
+                                    <div>
+                                        <span class="priority-badge" 
+                                              th:classappend="'priority-' + ${incident.priorite.toString().toLowerCase()}">
+                                            [[${incident.priorite}]]
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="col-md-12 mb-3">
+                                    <label class="form-label fw-semibold">Adresse</label>
+                                    <p class="form-control-plaintext">
+                                        <i class="fas fa-map-marker-alt text-danger me-1"></i>
+                                        [[${incident.adresse}]]
+                                    </p>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-semibold">Coordonnées</label>
+                                    <p class="form-control-plaintext">
+                                        [[${incident.latitude}]], [[${incident.longitude}]]
+                                    </p>
+                                </div>
+                                <div class="col-md-6 mb-3">
+                                    <label class="form-label fw-semibold">Nombre de déclarations</label>
+                                    <p class="form-control-plaintext">
+                                        [[${incident.nombreDeclarations}]]
+                                        <span th:if="${incident.estRegroupe}" class="badge bg-info ms-2">
+                                            <i class="fas fa-layer-group me-1"></i>Regroupé
+                                        </span>
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Description -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-light">
+                            <h5 class="mb-0"><i class="fas fa-align-left me-2"></i>Description</h5>
+                        </div>
+                        <div class="card-body">
+                            <div th:each="declaration : ${incident.declarations}">
+                                <div th:if="${declaration_index == 0}">
+                                    <p class="mb-3" th:text="${declaration.description}"></p>
+                                    
+                                    <!-- Photos -->
+                                    <div th:if="${not #lists.isEmpty(declaration.photos)}">
+                                        <label class="form-label fw-semibold">Photos</label>
+                                        <div class="photo-grid">
+                                            <div th:each="photo : ${declaration.photos}" 
+                                                 class="photo-item"
+                                                 th:onclick="viewPhoto('[[${photo.url}]]', '[[${declaration.declarant.prenom}]] [[${declaration.declarant.nom}]]')">
+                                                <img th:src="${photo.url}" 
+                                                     th:alt="'Photo ' + ${photo_index + 1}">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Informations secondaires -->
+                <div class="col-md-4">
+                    <!-- Carte -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-light">
+                            <h5 class="mb-0"><i class="fas fa-map me-2"></i>Localisation</h5>
+                        </div>
+                        <div class="card-body p-0">
+                            <div id="incidentMap"></div>
+                        </div>
+                    </div>
+
+                    <!-- Affectation -->
+                    <div class="card mb-4">
+                        <div class="card-header bg-light">
+                            <h5 class="mb-0"><i class="fas fa-user-tag me-2"></i>Affectation</h5>
+                        </div>
+                        <div class="card-body">
+                            <div th:if="${incident.affecteMunicipalite == 0}">
+                                <div class="alert alert-warning">
+                                    <i class="fas fa-clock me-2"></i>
+                                    <strong>Non affecté</strong>
+                                    <p class="mb-0 mt-2">Cet incident n'est pas encore affecté à une municipalité.</p>
+                                </div>
+                                
+                                <!-- Recommandations -->
+                                <div th:if="${recommendations != null and not #lists.isEmpty(recommendations)}">
+                                    <label class="form-label fw-semibold">Recommandations</label>
+                                    <div class="list-group">
+                                        <div th:each="rec : ${recommendations}" 
+                                             class="list-group-item list-group-item-action">
+                                            <div class="d-flex justify-content-between align-items-center">
+                                                <div>
+                                                    <h6 class="mb-1">[[${rec.municipalite.nom}]]</h6>
+                                                    <small class="text-muted">[[${rec.municipalite.gouvernorat.nom}]]</small>
+                                                </div>
+                                                <div class="text-end">
+                                                    <small class="text-muted">
+                                                        [[${#numbers.formatDecimal(rec.distance, 1, 2)}]] km
+                                                    </small>
+                                                    <br>
+                                                    <small class="badge bg-primary">
+                                                        Score: [[${#numbers.formatDecimal(rec.score, 0, 0)}]]
+                                                    </small>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div th:if="${incident.affecteMunicipalite == 1}">
+                                <div class="alert alert-success">
+                                    <i class="fas fa-check-circle me-2"></i>
+                                    <strong>Affecté</strong>
+                                </div>
+                                
+                                <!-- Informations de l'affectation -->
+                                <div th:if="${not #lists.isEmpty(incident.assignations)}">
+                                    <div th:each="assignation : ${incident.assignations}">
+                                        <div th:if="${assignation_index == 0}">
+                                            <p class="mb-1">
+                                                <strong>Municipalité:</strong>
+                                                <br>
+                                                [[${assignation.municipalite.nom}]]
+                                            </p>
+                                            <p class="mb-1">
+                                                <strong>Date d'affectation:</strong>
+                                                <br>
+                                                <small th:text="${#temporals.format(assignation.dateAssignation, 'dd/MM/yyyy HH:mm')}"></small>
+                                            </p>
+                                            <p class="mb-0">
+                                                <strong>Statut:</strong>
+                                                <br>
+                                                <span class="badge" th:classappend="${assignation.statut == 'AFFECTE' ? 'bg-success' : 'bg-warning'}">
+                                                    [[${assignation.statut}]]
+                                                </span>
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chronologie -->
+                    <div class="card">
+                        <div class="card-header bg-light">
+                            <h5 class="mb-0"><i class="fas fa-history me-2"></i>Chronologie</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="timeline">
+                                <div class="timeline-item">
+                                    <h6 class="mb-1">Création</h6>
+                                    <small class="text-muted" 
+                                           th:text="${#temporals.format(incident.dateCreation, 'dd/MM/yyyy HH:mm')}"></small>
+                                </div>
+                                
+                                <div th:if="${incident.datePriseEnCharge != null}" class="timeline-item">
+                                    <h6 class="mb-1">Prise en charge</h6>
+                                    <small class="text-muted" 
+                                           th:text="${#temporals.format(incident.datePriseEnCharge, 'dd/MM/yyyy HH:mm')}"></small>
+                                </div>
+                                
+                                <div th:if="${incident.dateResolution != null}" class="timeline-item">
+                                    <h6 class="mb-1">Résolution</h6>
+                                    <small class="text-muted" 
+                                           th:text="${#temporals.format(incident.dateResolution, 'dd/MM/yyyy HH:mm')}"></small>
+                                </div>
+                                
+                                <div th:if="${incident.dateCloture != null}" class="timeline-item">
+                                    <h6 class="mb-1">Clôture</h6>
+                                    <small class="text-muted" 
+                                           th:text="${#temporals.format(incident.dateCloture, 'dd/MM/yyyy HH:mm')}"></small>
+                                </div>
+                                
+                                <div class="timeline-item">
+                                    <h6 class="mb-1">Dernière déclaration</h6>
+                                    <small class="text-muted" 
+                                           th:text="${#temporals.format(incident.dateDerniereDeclaration, 'dd/MM/yyyy HH:mm')}"></small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal pour voir les photos -->
+            <div class="modal fade" id="photoModal" tabindex="-1">
+                <div class="modal-dialog modal-lg">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="photoModalTitle"></h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                        </div>
+                        <div class="modal-body text-center">
+                            <img id="modalPhoto" src="" alt="" class="img-fluid" style="max-height: 70vh;">
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Fermer</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+    // Initialisation de la carte
+    document.addEventListener('DOMContentLoaded', function() {
+        initIncidentMap();
+    });
+    
+    // Initialiser la carte de l'incident
+    function initIncidentMap() {
+        const lat = [[${incident.latitude}]];
+        const lng = [[${incident.longitude}]];
+        
+        const map = L.map('incidentMap').setView([lat, lng], 14);
+        
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap'
+        }).addTo(map);
+        
+        // Marqueur de l'incident
+        const icon = L.divIcon({
+            html: '<i class="fas fa-exclamation-triangle fa-2x text-danger"></i>',
+            iconSize: [40, 40],
+            iconAnchor: [20, 40]
+        });
+        
+        L.marker([lat, lng], { icon: icon }).addTo(map)
+            .bindPopup(`
+                <div class="popup-content">
+                    <h6 class="fw-bold">[[${incident.titre}]]</h6>
+                    <p class="mb-1">[[${incident.adresse}]]</p>
+                    <small class="text-muted">[[${incident.departement.nom}]]</small>
+                </div>
+            `)
+            .openPopup();
+    }
+    
+    // Voir une photo
+    function viewPhoto(url, declarant) {
+        document.getElementById('modalPhoto').src = url;
+        document.getElementById('photoModalTitle').textContent = 
+            'Photo - Déclarant: ' + declarant;
+        
+        new bootstrap.Modal(document.getElementById('photoModal')).show();
+    }
+    
+    // Désaffecter l'incident
+    function desaffecterIncident() {
+        if (!confirm('Êtes-vous sûr de vouloir désaffecter cet incident ?')) {
+            return;
+        }
+        
+        const incidentId = '[[${incident.id}]]';
+        
+        fetch(`/superAdmin/incidents/${incidentId}/desaffecter`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            }
+        })
+        .then(response => {
+            if (response.ok) {
+                showToast('Incident désaffecté avec succès', 'success');
+                setTimeout(() => {
+                    location.reload();
+                }, 1500);
+            } else {
+                showToast('Erreur lors de la désaffectation', 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Erreur:', error);
+            showToast('Erreur lors de la désaffectation', 'error');
+        });
+    }
+    
+    // Afficher un toast
+    function showToast(message, type = 'info') {
+        const toastHtml = `
+            <div class="toast align-items-center text-bg-${type === 'error' ? 'danger' : type} border-0" role="alert">
+                <div class="d-flex">
+                    <div class="toast-body">
+                        <i class="fas fa-${type === 'success' ? 'check-circle' : 
+                                          type === 'error' ? 'exclamation-triangle' : 
+                                          type === 'warning' ? 'exclamation-circle' : 'info-circle'} me-2"></i>
+                        ${message}
+                    </div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>
+            </div>
+        `;
+        
+        const toastContainer = document.createElement('div');
+        toastContainer.className = 'toast-container position-fixed top-0 end-0 p-3';
+        toastContainer.innerHTML = toastHtml;
+        document.body.appendChild(toastContainer);
+        
+        const toastElement = toastContainer.querySelector('.toast');
+        const toast = new bootstrap.Toast(toastElement, { delay: 3000 });
+        toast.show();
+        
+        toastElement.addEventListener('hidden.bs.toast', function() {
+            toastContainer.remove();
+        });
+    }
+    </script>
+</body>
+</html>

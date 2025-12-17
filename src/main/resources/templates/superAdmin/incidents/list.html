@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head}">
+    <title>Gestion des Incidents</title>
+    <style>
+        .badge-affecte { background-color: #28a745; }
+        .badge-non-affecte { background-color: #dc3545; }
+        .priority-badge {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: 600;
+        }
+        .priority-urgent { background-color: #dc3545; color: white; }
+        .priority-haute { background-color: #fd7e14; color: white; }
+        .priority-moyenne { background-color: #ffc107; color: #212529; }
+        .priority-basse { background-color: #28a745; color: white; }
+        .action-buttons .btn { padding: 3px 8px; font-size: 0.85em; }
+        .card-stats { border-left: 4px solid; }
+        .card-stats.total { border-left-color: #0d6efd; }
+        .card-stats.affectes { border-left-color: #28a745; }
+        .card-stats.non-affectes { border-left-color: #dc3545; }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <div th:replace="~{fragments/sidebar :: sidebar}"></div>
+        <div th:replace="~{fragments/appbar :: appbar}"></div>
+
+        <div class="main-content">
+            <!-- En-tête -->
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <div>
+                    <h2 class="mb-1"><i class="fas fa-exclamation-triangle me-2"></i>Gestion des Incidents</h2>
+                    <p class="text-muted mb-0">Affectez les incidents aux municipalités</p>
+                </div>
+                <div>
+                    <a th:href="@{/superAdmin/incidents/dashboard}" class="btn btn-outline-primary me-2">
+                        <i class="fas fa-chart-bar me-2"></i>Tableau de bord
+                    </a>
+                </div>
+            </div>
+
+            <!-- Cartes de statistiques -->
+            <div class="row mb-4">
+                <div class="col-md-4">
+                    <div class="card card-stats total">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="text-muted mb-1">Total Incidents</h6>
+                                    <h3 class="mb-0" th:text="${stats.totalIncidents}">0</h3>
+                                </div>
+                                <div class="bg-primary text-white rounded-circle p-3">
+                                    <i class="fas fa-exclamation-triangle fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="card card-stats affectes">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="text-muted mb-1">Incidents Affectés</h6>
+                                    <h3 class="mb-0" th:text="${stats.incidentsAffectes}">0</h3>
+                                </div>
+                                <div class="bg-success text-white rounded-circle p-3">
+                                    <i class="fas fa-check-circle fa-2x"></i>
+                                </div>
+                            </div>
+                            <div class="mt-2">
+                                <small class="text-muted">
+                                    Taux: <span th:text="${stats.tauxAffectation}">0</span>%
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="card card-stats non-affectes">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="text-muted mb-1">Incidents Non Affectés</h6>
+                                    <h3 class="mb-0" th:text="${stats.incidentsNonAffectes}">0</h3>
+                                </div>
+                                <div class="bg-danger text-white rounded-circle p-3">
+                                    <i class="fas fa-clock fa-2x"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filtres -->
+            <div class="card mb-4">
+                <div class="card-body">
+                    <form th:action="@{/superAdmin/incidents}" method="get" class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label">Statut</label>
+                            <select name="statut" class="form-select">
+                                <option value="">Tous les statuts</option>
+                                <option value="SIGNALE" th:selected="${currentStatut == 'SIGNALE'}">Signalé</option>
+                                <option value="PRIS_EN_CHARGE" th:selected="${currentStatut == 'PRIS_EN_CHARGE'}">Pris en charge</option>
+                                <option value="RESOLU" th:selected="${currentStatut == 'RESOLU'}">Résolu</option>
+                                <option value="CLOTURE" th:selected="${currentStatut == 'CLOTURE'}">Clôturé</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Priorité</label>
+                            <select name="priorite" class="form-select">
+                                <option value="">Toutes les priorités</option>
+                                <option value="URGENTE" th:selected="${currentPriorite == 'URGENTE'}">Urgente</option>
+                                <option value="HAUTE" th:selected="${currentPriorite == 'HAUTE'}">Haute</option>
+                                <option value="MOYENNE" th:selected="${currentPriorite == 'MOYENNE'}">Moyenne</option>
+                                <option value="BASSE" th:selected="${currentPriorite == 'BASSE'}">Basse</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label">Affectation</label>
+                            <select name="affecte" class="form-select">
+                                <option value="">Tous</option>
+                                <option value="true" th:selected="${currentAffecte == true}">Affectés</option>
+                                <option value="false" th:selected="${currentAffecte == false}">Non affectés</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 d-flex align-items-end">
+                            <div class="d-flex gap-2">
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-filter me-2"></i>Filtrer
+                                </button>
+                                <a th:href="@{/superAdmin/incidents}" class="btn btn-outline-secondary">
+                                    <i class="fas fa-redo me-2"></i>Réinitialiser
+                                </a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Tableau des incidents -->
+            <div class="card">
+                <div class="card-header card-header-custom">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0"><i class="fas fa-list me-2"></i>Liste des Incidents</h5>
+                        <span class="badge bg-light text-dark" th:text="${totalIncidents} + ' incidents'"></span>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Titre</th>
+                                    <th>Localisation</th>
+                                    <th>Statut</th>
+                                    <th>Priorité</th>
+                                    <th>Affectation</th>
+                                    <th>Date</th>
+                                    <th class="text-center">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="incident : ${incidents}">
+                                    <td>
+                                        <small class="text-muted">#[[${incident.id.substring(0, 8)}]]</small>
+                                    </td>
+                                    <td>
+                                        <strong th:text="${incident.titre}"></strong><br>
+                                        <small class="text-muted" th:text="${incident.departement.nom}"></small>
+                                    </td>
+                                    <td>
+                                        <div class="address-truncate">
+                                            <i class="fas fa-map-marker-alt text-danger me-1"></i>
+                                            <span th:text="${incident.adresse}"></span>
+                                        </div>
+                                        <small class="text-muted">
+                                            [[${incident.latitude}]], [[${incident.longitude}]]
+                                        </small>
+                                    </td>
+                                    <td>
+                                        <span class="badge" th:classappend="'bg-' + ${T(com.smartcity.incident_management.enums.StatutIncident).getCssClass(incident.statut)}">
+                                            [[${incident.statut}]]
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="priority-badge" 
+                                              th:classappend="'priority-' + ${incident.priorite.toString().toLowerCase()}">
+                                            [[${incident.priorite}]]
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <div th:if="${incident.affecteMunicipalite == 1}">
+                                            <span class="badge badge-affecte">
+                                                <i class="fas fa-check-circle me-1"></i>Affecté
+                                            </span>
+                                        </div>
+                                        <div th:if="${incident.affecteMunicipalite == 0}">
+                                            <span class="badge badge-non-affecte">
+                                                <i class="fas fa-clock me-1"></i>Non affecté
+                                            </span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <small th:text="${#temporals.format(incident.dateCreation, 'dd/MM/yyyy HH:mm')}"></small>
+                                    </td>
+                                    <td class="text-center action-buttons">
+                                        <a th:href="@{/superAdmin/incidents/{id}(id=${incident.id})}" 
+                                           class="btn btn-sm btn-outline-info me-1"
+                                           title="Détails">
+                                            <i class="fas fa-eye"></i>
+                                        </a>
+                                        
+                                        <div th:if="${incident.affecteMunicipalite == 0}">
+                                            <button class="btn btn-sm btn-outline-success me-1"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#quickAffectModal"
+                                                    th:data-incident-id="${incident.id}"
+                                                    th:data-incident-titre="${incident.titre}"
+                                                    title="Affecter rapidement">
+                                                <i class="fas fa-user-tag"></i>
+                                            </button>
+                                            
+                                            <a th:href="@{/superAdmin/incidents/{id}/affecter(id=${incident.id})}" 
+                                               class="btn btn-sm btn-outline-primary"
+                                               title="Affecter avec options">
+                                                <i class="fas fa-map-marker-alt"></i>
+                                            </a>
+                                        </div>
+                                        
+                                        <div th:if="${incident.affecteMunicipalite == 1}">
+                                            <button class="btn btn-sm btn-outline-warning"
+                                                    th:onclick="desaffecterIncident('[[${incident.id}]]')"
+                                                    title="Désaffecter">
+                                                <i class="fas fa-user-times"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                                <tr th:if="${#lists.isEmpty(incidents)}">
+                                    <td colspan="8" class="text-center py-5">
+                                        <div class="text-muted">
+                                            <i class="fas fa-exclamation-triangle fa-3x mb-3"></i>
+                                            <h5>Aucun incident trouvé</h5>
+                                            <p class="mb-0">Aucun incident ne correspond à vos critères</p>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal d'affectation rapide -->
+    <div class="modal fade" id="quickAffectModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title">
+                        <i class="fas fa-user-tag me-2"></i>Affectation Rapide
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p>
+                        Affecter l'incident: <strong id="modalIncidentTitre"></strong>
+                    </p>
+                    
+                    <div class="mb-3">
+                        <button type="button" class="btn btn-primary w-100 mb-2" id="btnAutoAffect">
+                            <i class="fas fa-bolt me-2"></i>Affectation Automatique
+                        </button>
+                        <small class="text-muted">
+                            L'incident sera affecté à la municipalité la plus proche
+                        </small>
+                    </div>
+                    
+                    <hr>
+                    
+                    <div>
+                        <label class="form-label">Ou choisir une municipalité:</label>
+                        <select class="form-select" id="selectMunicipalite">
+                            <option value="">Sélectionner une municipalité...</option>
+                            <!-- Les options seront chargées en AJAX -->
+                        </select>
+                        <button type="button" class="btn btn-outline-primary w-100 mt-2" id="btnManualAffect">
+                            <i class="fas fa-check me-2"></i>Affecter à cette municipalité
+                        </button>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // Variables globales
+    var currentIncidentId = null;
+	    // Initialisation
+	    document.addEventListener('DOMContentLoaded', function() {
+	        setupModalEvents();
+	        setupQuickAffectation();
+	    });
+	    
+	    // Configuration des événements du modal
+	    function setupModalEvents() {
+	        const modal = document.getElementById('quickAffectModal');
+	        if (modal) {
+	            modal.addEventListener('show.bs.modal', function(event) {
+	                const button = event.relatedTarget;
+	                currentIncidentId = button.getAttribute('data-incident-id');
+	                const incidentTitre = button.getAttribute('data-incident-titre');
+	                
+	                document.getElementById('modalIncidentTitre').textContent = incidentTitre;
+	                
+	                // Charger la liste des municipalités
+	                loadMunicipalites();
+	            });
+	        }
+	    }
+	    
+	    // Charger la liste des municipalités
+	    function loadMunicipalites() {
+	        fetch('/superAdmin/municipalites/api/list')
+	            .then(response => response.json())
+	            .then(data => {
+	                const select = document.getElementById('selectMunicipalite');
+	                select.innerHTML = '<option value="">Sélectionner une municipalité...</option>';
+	                
+	                data.forEach(municipalite => {
+	                    const option = document.createElement('option');
+	                    option.value = municipalite.id;
+	                    option.textContent = municipalite.nom;
+	                    select.appendChild(option);
+	                });
+	            })
+	            .catch(error => {
+	                console.error('Erreur:', error);
+	            });
+	    }
+	    
+	    // Configuration de l'affectation rapide
+	    function setupQuickAffectation() {
+	        // Affectation automatique
+	        document.getElementById('btnAutoAffect').addEventListener('click', function() {
+	            if (!currentIncidentId) return;
+	            
+	            const btn = this;
+	            btn.disabled = true;
+	            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Affectation en cours...';
+	            
+	            fetch(`/superAdmin/incidents/${currentIncidentId}/affecter-rapide`, {
+	                method: 'POST',
+	                headers: {
+	                    'Content-Type': 'application/json',
+	                }
+	            })
+	            .then(response => response.json())
+	            .then(data => {
+	                if (data.success) {
+	                    showToast(data.message, 'success');
+	                    setTimeout(() => {
+	                        location.reload();
+	                    }, 1500);
+	                } else {
+	                    showToast(data.error, 'error');
+	                    btn.disabled = false;
+	                    btn.innerHTML = '<i class="fas fa-bolt me-2"></i>Affectation Automatique';
+	                }
+	            })
+	            .catch(error => {
+	                console.error('Erreur:', error);
+	                showToast('Erreur lors de l\'affectation', 'error');
+	                btn.disabled = false;
+	                btn.innerHTML = '<i class="fas fa-bolt me-2"></i>Affectation Automatique';
+	            });
+	        });
+	        
+	        // Affectation manuelle
+	        document.getElementById('btnManualAffect').addEventListener('click', function() {
+	            const select = document.getElementById('selectMunicipalite');
+	            const municipaliteId = select.value;
+	            
+	            if (!municipaliteId || !currentIncidentId) {
+	                showToast('Veuillez sélectionner une municipalité', 'warning');
+	                return;
+	            }
+	            
+	            const btn = this;
+	            btn.disabled = true;
+	            btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Affectation en cours...';
+	            
+	            fetch(`/superAdmin/incidents/${currentIncidentId}/affecter-rapide?municipaliteId=${municipaliteId}`, {
+	                method: 'POST',
+	                headers: {
+	                    'Content-Type': 'application/json',
+	                }
+	            })
+	            .then(response => response.json())
+	            .then(data => {
+	                if (data.success) {
+	                    showToast(data.message, 'success');
+	                    setTimeout(() => {
+	                        location.reload();
+	                    }, 1500);
+	                } else {
+	                    showToast(data.error, 'error');
+	                    btn.disabled = false;
+	                    btn.innerHTML = '<i class="fas fa-check me-2"></i>Affecter à cette municipalité';
+	                }
+	            })
+	            .catch(error => {
+	                console.error('Erreur:', error);
+	                showToast('Erreur lors de l\'affectation', 'error');
+	                btn.disabled = false;
+	                btn.innerHTML = '<i class="fas fa-check me-2"></i>Affecter à cette municipalité';
+	            });
+	        });
+	    }
+	    
+	    // Désaffecter un incident
+	    function desaffecterIncident(incidentId) {
+	        if (!confirm('Êtes-vous sûr de vouloir désaffecter cet incident ?')) {
+	            return;
+	        }
+	        
+	        fetch(`/superAdmin/incidents/${incidentId}/desaffecter`, {
+	            method: 'POST',
+	            headers: {
+	                'Content-Type': 'application/json',
+	            }
+	        })
+	        .then(response => {
+	            if (response.ok) {
+	                showToast('Incident désaffecté avec succès', 'success');
+	                setTimeout(() => {
+	                    location.reload();
+	                }, 1500);
+	            } else {
+	                showToast('Erreur lors de la désaffectation', 'error');
+	            }
+	        })
+	        .catch(error => {
+	            console.error('Erreur:', error);
+	            showToast('Erreur lors de la désaffectation', 'error');
+	        });
+	    }
+	    
+	    // Afficher un toast
+	    function showToast(message, type = 'info') {
+	        const toastHtml = `
+	            <div class="toast align-items-center text-bg-${type === 'error' ? 'danger' : type} border-0" role="alert">
+	                <div class="d-flex">
+	                    <div class="toast-body">
+	                        <i class="fas fa-${type === 'success' ? 'check-circle' : 
+	                                          type === 'error' ? 'exclamation-triangle' : 
+	                                          type === 'warning' ? 'exclamation-circle' : 'info-circle'} me-2"></i>
+	                        ${message}
+	                    </div>
+	                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+	                </div>
+	            </div>
+	        `;
+	        
+	        const toastContainer = document.createElement('div');
+	        toastContainer.className = 'toast-container position-fixed top-0 end-0 p-3';
+	        toastContainer.innerHTML = toastHtml;
+	        document.body.appendChild(toastContainer);
+	        
+	        const toastElement = toastContainer.querySelector('.toast');
+	        const toast = new bootstrap.Toast(toastElement, { delay: 3000 });
+	        toast.show();
+	        
+	        toastElement.addEventListener('hidden.bs.toast', function() {
+	            toastContainer.remove();
+	        });
+	    }
+	    </script>
+	</body>
+	</html>

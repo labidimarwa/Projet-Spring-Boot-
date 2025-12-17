@@ -37,4 +37,14 @@ public class DeclarationIncidentResponseDTO {
         private String url;
         private LocalDateTime dateUpload;
     }
+    
+    
+    public String getPrioriteLibelle() {
+        return switch (priorite) {
+            case URGENTE -> "Urgente";
+            case HAUTE -> "Haute";
+            case MOYENNE -> "Moyenne";
+            case BASSE -> "Basse";
+        };
+    }
 }

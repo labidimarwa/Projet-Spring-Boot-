@@ -49,4 +49,7 @@ public class Municipalite {
     
     @OneToMany(mappedBy = "municipaliteResidence", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Utilisateur> utilisateurs = new ArrayList<>();
+    
+    
+    
 }
